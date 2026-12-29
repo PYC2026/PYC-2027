@@ -16,6 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
+        [hidden] { display: none !important; }
         /* Same tokens as the landing page (index.html) */
         :root {
             --bg: #000; --bg-soft: #0a0a0b; --bg-light: #f5f5f7;
@@ -151,9 +152,9 @@
         <img src="/img/media-team.jpg" alt="" loading="lazy">
         <div class="wrap">
             <h2 class="rv">Serve with us.</h2>
-            <p class="rv">Registration, media, music, prayer, hospitality, and more. There&rsquo;s a place for you at PYC 2027.</p>
+            <p class="rv">Registration, media, music, prayer, hospitality, and more. There&rsquo;s a place for you at PYC 2027.<span id="volText"> Volunteering is not open yet. Please follow us on <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;text-underline-offset:3px;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;text-underline-offset:3px;">Instagram</a> for updates.</span></p>
             <div class="cta-row rv">
-                <a class="pill" href="/volunteer">Volunteer at PYC 2027</a>
+                <a class="pill" id="volCta" href="/volunteer" hidden>Volunteer at PYC 2027</a>
                 <a class="pill ghost" href="/register-v2">Register to attend</a>
             </div>
         </div>
@@ -167,6 +168,13 @@
     </div>
 </footer>
 
+<script src="/registration-switch.js?v=3"></script>
+<script>
+if (PYC_REGISTRATION.volunteerOpen) {
+    document.getElementById('volText').hidden = true;
+    document.getElementById('volCta').hidden = false;
+}
+</script>
 <script>
 (function () {
     var nav = document.getElementById('gnav');

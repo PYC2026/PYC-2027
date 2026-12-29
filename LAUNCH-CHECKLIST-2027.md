@@ -19,7 +19,10 @@ Every step below can be done from an iPad (Netlify and Supabase dashboards in Sa
 ## 2b. Opening registration (now held)
 `public/registration-switch.js` is set to `open: false`: prices show as TBA, the registration page
 shows "Registration opens soon", and the server refuses new sign-ups except from a logged-in tester.
-The home page, About, volunteer sign-up, resubmit and staff pages stay open.
+The home page, About, resubmit and staff pages stay open.
+The volunteer form has its own switch, `volunteerOpen: false`: the page says volunteering is not open yet and the
+server refuses sign-ups except from a logged-in tester. Before setting it to `true`, run
+`add-volunteer-applications-table.sql` and remove the test sign-ups.
 - [ ] Set the prices, dates and 2027 payment accounts in `netlify/functions/registration-settings.js` (still the old ones).
 - [ ] Remove the test sign-ups from the staff test page, then change `open` to `true`.
 - [ ] Lodging pages have their own `lodgingOpen` switch and still hold 2026 rooms, prices, whitelists and closing dates (`submit-tent.js`, `upload-accommodation-proof.js`, `server-time.js`). The waiting list has no table.

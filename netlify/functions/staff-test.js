@@ -9,7 +9,7 @@ const { TEST_MARK } = require('./test-mode');
  *
  * POST { action: 'login', username, password }
  *      { action: 'list' }     how many test sign-ups there are
- *      { action: 'remove' }   deletes every test sign-up and its screenshots
+ *      { action: 'remove' }   deletes every test sign-up (volunteer ones too) and its screenshots
  *      { action: 'logout' }
  */
 const HOURS = 2;
@@ -21,6 +21,7 @@ const headers = {
   'Cache-Control': 'no-store',
   'X-Robots-Tag': 'noindex, nofollow'
 };
+const noTable = e => !!e && (e.code === '42P01' || e.code === 'PGRST205'); // the volunteer table may not exist yet
 const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
 
 exports.handler = async (event) => {
@@ -45,19 +46,26 @@ exports.handler = async (event) => {
         .select('first_name, last_name, confirmation_number, payment_status, created_at')
         .eq('other_source', TEST_MARK).order('created_at', { ascending: false }).limit(1000);
       if (error) throw new Error(error.message);
-      return reply(200, { success: true, count: data.length, tests: data.slice(0, 20).map(r => ({ name: r.first_name + ' ' + r.last_name, number: r.confirmation_number, status: r.payment_status })) });
+      const { data: vols, error: volErr } = await supabase.from('volunteer_applications')
+        .select('first_name, last_name, created_at').eq('is_test', true).order('created_at', { ascending: false }).limit(1000);
+      if (volErr && !noTable(volErr)) throw new Error(volErr.message);
+      const tests = data.map(r => ({ name: r.first_name + ' ' + r.last_name, number: r.confirmation_number, status: r.payment_status }))
+        .concat((vols || []).map(r => ({ name: r.first_name + ' ' + r.last_name, number: 'Volunteer', status: 'Saved' })));
+      return reply(200, { success: true, count: tests.length, tests: tests.slice(0, 20) });
     }
 
     if (action === 'remove') {
       // Only rows carrying the mark. The public form can't set it.
       const { data, error } = await supabase.from('registrations').delete().eq('other_source', TEST_MARK).select('id');
       if (error) throw new Error(error.message);
+      const { data: vols, error: volErr } = await supabase.from('volunteer_applications').delete().eq('is_test', true).select('id');
+      if (volErr && !noTable(volErr)) throw new Error(volErr.message);
       // Their screenshots all start with "test-".
       const { data: files, error: listErr } = await supabase.storage.from(BUCKET).list(FOLDER, { limit: 1000, search: 'test-' });
       const paths = (files || []).map(f => f.name).filter(n => /^test-/.test(n)).map(n => FOLDER + '/' + n);
       let picturesLeft = !!listErr;
       if (paths.length) { const { error: rmErr } = await supabase.storage.from(BUCKET).remove(paths); picturesLeft = !!rmErr; }
-      return reply(200, { success: true, removed: (data || []).length, picturesLeft });
+      return reply(200, { success: true, removed: (data || []).length + (vols || []).length, picturesLeft });
     }
     return reply(400, { error: 'Unknown action' });
   } catch (e) {
