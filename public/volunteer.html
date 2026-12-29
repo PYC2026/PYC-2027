@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-hold="volunteer">
 <head>
+    <script src="/registration-switch.js?v=3"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Volunteer — PYC 2027</title>
-    <meta name="description" content="Sign up to volunteer at PYC 2027, June 2–6, 2027 in Davao, Mindanao.">
+    <meta name="description" content="Serve at PYC 2027, June 2–6, 2027 in Davao, Mindanao.">
     <meta property="og:title" content="Volunteer at PYC 2027">
-    <meta property="og:description" content="Registration, media, music, prayer, hospitality and more. Sign up to serve at PYC 2027.">
+    <meta property="og:description" content="Registration, media, music, prayer, hospitality and more. Serve at PYC 2027, June 2–6 in Davao, Mindanao.">
     <meta property="og:image" content="https://philippineyouthforchrist.org/img/media-team.jpg">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -343,6 +344,38 @@
             return ok;
         }
 
+        // ---- Staff testing: the server confirms the login, then the notice makes way for the form ----
+        var testerToken = null;
+        function showTestingBar() {
+            var bar = document.createElement('div');
+            bar.id = 'testingBar';
+            bar.style.cssText = 'position:relative;z-index:60;margin:-20px -12px 20px;background:#ffd60a;color:#1d1d1f;padding:10px 16px;text-align:center;font:600 15px/1.4 Inter,-apple-system,"Segoe UI",Arial,sans-serif;';
+            bar.textContent = 'Testing mode. Everything you submit is marked as a test. ';
+            var out = document.createElement('a');
+            out.href = '#'; out.textContent = 'Leave testing mode'; out.style.cssText = 'color:#1d1d1f;text-decoration:underline;';
+            out.addEventListener('click', function (e) {
+                e.preventDefault();
+                try { sessionStorage.removeItem('pycTester'); } catch (x) {}
+                location.reload();
+            });
+            bar.appendChild(out);
+            document.body.insertBefore(bar, document.body.firstChild);
+        }
+        (function () {
+            var saved = null;
+            try { saved = sessionStorage.getItem('pycTester'); } catch (e) {}
+            if (!saved) return;
+            fetch('/.netlify/functions/registration-config', { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + saved } })
+                .then(function (r) { return r.json(); })
+                .then(function (c) {
+                    if (!c.testing) { try { sessionStorage.removeItem('pycTester'); } catch (e) {} return; }
+                    testerToken = saved;
+                    showTestingBar();
+                    if (window.PYC_HOLD) window.PYC_HOLD.release();
+                })
+                .catch(function () { /* the notice stays */ });
+        })();
+
         var sending = false;
         el('volForm').addEventListener('submit', function (e) {
             e.preventDefault();
@@ -362,7 +395,8 @@
                 website: val('website')
             };
             fetch('/.netlify/functions/submit-volunteer', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+                method: 'POST', body: JSON.stringify(payload),
+                headers: testerToken ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + testerToken } : { 'Content-Type': 'application/json' }
             }).then(function (res) {
                 return res.text().then(function (text) {
                     var data = null;
@@ -374,6 +408,9 @@
                 });
             }).then(function (data) {
                 if (data.duplicate) el('doneText').textContent = 'You’ve already signed up with this email — thank you! Our team will contact you with your team assignment and orientation details.';
+                if (data.testing) el('doneText').textContent = data.notSaved
+                    ? 'The form works. This test was not saved, because the volunteer table is not in the database yet.'
+                    : 'Your test was saved. You can remove it on the page where you signed in.';
                 el('volForm').classList.add('hidden');
                 el('doneScreen').classList.remove('hidden');
                 window.scrollTo({ top: 0, behavior: 'smooth' });

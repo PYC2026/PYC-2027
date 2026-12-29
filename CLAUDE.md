@@ -317,7 +317,7 @@ their own sequential number. Numbers from `PYC-90001` up are staff tests (`test-
 | `index.html` | Public landing page — 2027 "Abide" design (theme source of truth); all event facts in its `PYC = {…}` config block |
 | `about.html` | `/about` — Who we are + "Serve with us" CTA (no officers or volunteer wall). Landing-page (gold) style |
 | `volunteer.html` | `/volunteer` — volunteer sign-up form (roles, days June 1 setup–June 6, contact, location, home church, optional PYC #, skills, minor consent). Registration (sand) style → `submit-volunteer.js` |
-| `registration-switch.js` | One switch for prices + sign-ups (`open`) and lodging (`lodgingOpen`); read by the pages and the functions |
+| `registration-switch.js` | One switch for prices + sign-ups (`open`), lodging (`lodgingOpen`) and the volunteer form (`volunteerOpen`); read by the pages and the functions |
 | `accommodations.html` | Public dorm reservation |
 | `tenting.html` | Public tent/camping reservation |
 | `admin-dashboard.html` | Main admin panel (see tabs below) |
@@ -396,6 +396,7 @@ people-limit; suppresses ghost under-booking spots), `cancel-reservation.js`,
 **Volunteers:** `submit-volunteer.js` — validates, honeypot spam trap (`website`), one sign-up
 per email (duplicate → success, no new row), inserts into `volunteer_applications`, Telegram
 ping, Brevo confirmation email (both non-fatal). Needs `add-volunteer-applications-table.sql`.
+Refused while `volunteerOpen` is false, except for a staff tester, whose rows get `is_test = true`.
 
 **Email/reminders:** `send-reminder.js` (resumable batched sender; `reminder_sent_at`
 column tracks who's been emailed; counts via `count:'exact'`; sends to Paid only;

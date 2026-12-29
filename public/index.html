@@ -523,8 +523,8 @@
     <section class="serve" id="serve">
         <div class="wrap">
             <h2 class="rv">Serve with us.</h2>
-            <p class="lead rv">PYC is made possible by young people who give their time and gifts. Join the volunteer team for PYC <span data-cfg="year">2027</span>.</p>
-            <div class="cta-row rv" style="margin-top:44px;">
+            <p class="lead rv">PYC is made possible by young people who give their time and gifts. <span id="volText">Volunteering for PYC <span data-cfg="year">2027</span> is not open yet. Please follow us on <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;text-underline-offset:3px;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;text-underline-offset:3px;">Instagram</a> for updates.</span></p>
+            <div class="cta-row rv" id="volCta" style="margin-top:44px;" hidden>
                 <a class="pill" href="/volunteer">Volunteer at PYC 2027</a>
             </div>
         </div>
@@ -594,6 +594,10 @@
     }
     if (PYC.year) set('year', PYC.year);
     // Prices and the register buttons follow registration-switch.js.
+    if (PYC_REGISTRATION.volunteerOpen) {
+        document.getElementById('volText').textContent = 'Join the volunteer team for PYC 2027.';
+        document.getElementById('volCta').hidden = false;
+    }
     if (PYC_REGISTRATION.open) {
         set('price', 'Registration is open');
         set('priceSub', 'See the prices on the registration form.');

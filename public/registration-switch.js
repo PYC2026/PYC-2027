@@ -10,24 +10,39 @@
    lodgingOpen works the same way for the accommodation and tenting pages. Those
    still hold 2026 rooms, prices and closing dates, so update them before opening.
 
+   volunteerOpen works the same way for the volunteer form. Its table
+   (add-volunteer-applications-table.sql) must exist before it can save.
+
    The pages and the server functions both read this one file.
    ========================================================================== */
 var PYC_REGISTRATION = {
     open: false,
-    lodgingOpen: false
+    lodgingOpen: false,
+    volunteerOpen: false
 };
 
 /* ---- No need to edit below this line ---- */
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = PYC_REGISTRATION;
 } else {
-    // A page marked <html data-hold="registration"> or "lodging" shows a notice while its switch is off.
+    // A page marked <html data-hold="registration">, "lodging" or "volunteer" shows a notice while its switch is off.
     (function () {
         var root = document.documentElement;
         var kind = root.getAttribute('data-hold');
         if (!kind) return;
-        var lodging = kind === 'lodging';
-        if (lodging ? PYC_REGISTRATION.lodgingOpen : PYC_REGISTRATION.open) return;
+        var NOTICES = {
+            registration: { open: PYC_REGISTRATION.open, title: 'Registration opens soon',
+                text: 'Join us June 2&ndash;6, 2027 in Davao, Mindanao. The exact venue and prices will be announced soon.',
+                follow: 'Follow us on Facebook and Instagram for updates.' },
+            lodging: { open: PYC_REGISTRATION.lodgingOpen, title: 'Lodging details coming soon',
+                text: 'PYC 2027 will be held in Davao, Mindanao. We will share lodging options and prices once the exact venue is announced.',
+                follow: 'Follow us on Facebook and Instagram for updates.' },
+            volunteer: { open: PYC_REGISTRATION.volunteerOpen, title: 'Volunteering is not open yet',
+                text: 'Thank you for your heart to serve at PYC 2027.',
+                follow: 'Please follow us on Facebook and Instagram, where we will announce when volunteer sign-ups open.' }
+        };
+        var notice = NOTICES[kind] || NOTICES.registration;
+        if (notice.open) return;
 
         root.className += ' pyc-held';
         var css = document.createElement('style');
@@ -50,17 +65,15 @@ if (typeof module !== 'undefined' && module.exports) {
             box.id = 'pycHold';
             box.innerHTML =
                 '<img src="/img/pyc-logo.png" alt="PYC logo">' +
-                '<h1>' + (lodging ? 'Lodging details coming soon' : 'Registration opens soon') + '</h1>' +
-                '<p>' + (lodging
-                    ? 'PYC 2027 will be held in Davao, Mindanao. We will share lodging options and prices once the exact venue is announced.'
-                    : 'Join us June 2&ndash;6, 2027 in Davao, Mindanao. The exact venue and prices will be announced soon.') + '</p>' +
-                '<p>Follow us on Facebook and Instagram for updates.</p>' +
+                '<h1>' + notice.title + '</h1>' +
+                '<p>' + notice.text + '</p>' +
+                '<p>' + notice.follow + '</p>' +
                 '<div class="hold-links"><a href="/">Back to the home page</a><span class="hold-break"></span>' +
                 '<a class="quiet" href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" target="_blank" rel="noopener">Facebook</a>' +
                 '<a class="quiet" href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" target="_blank" rel="noopener">Instagram</a></div>';
             document.body.appendChild(box);
         }
-        // register-v2.html calls release() after the server confirms a staff tester. It only
+        // register-v2.html and volunteer.html call release() after the server confirms a staff tester. It only
         // changes what this browser shows: the server checks the login on every submission.
         var released = false;
         window.PYC_HOLD = { release: function () {

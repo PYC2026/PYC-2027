@@ -1,5 +1,7 @@
 const REGISTRATION = require('../../public/registration-switch');
 const { isRateLimited } = require('./abuse-guard');
+const { isTester } = require('./test-mode');
+const { extractSessionToken } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 const SibApiV3Sdk = require('sib-api-v3-sdk');
 
@@ -7,7 +9,8 @@ const SibApiV3Sdk = require('sib-api-v3-sdk');
 // Volunteer sign-up (public/volunteer.html → this function).
 // Saves one row to `volunteer_applications` (see add-volunteer-applications-table.sql),
 // then sends a Telegram ping to the team and a confirmation email (both non-fatal).
-// Self-contained on purpose: Netlify bundles each function separately.
+// Refuses while volunteerOpen is false in public/registration-switch.js, except for a staff
+// tester (admin login on the staff test page), whose sign-ups are saved with is_test = true.
 // ============================================================================
 
 const AGES = ['14-17', '18-25', '26-35', '36+'];
@@ -22,7 +25,7 @@ const PH_REGIONS = ['Luzon', 'Visayas', 'Mindanao'];
 
 const headers = {
   'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Content-Type': 'application/json'
 };
 function reply(statusCode, body) { return { statusCode, headers, body: JSON.stringify(body) }; }
@@ -30,6 +33,7 @@ function str(v, max) { return typeof v === 'string' ? v.trim().slice(0, max || 2
 function escapeHtml(s) {
   return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+const noTable = e => e.code === '42P01' || e.code === 'PGRST205';
 function normalizePyc(v) {
   const digits = String(v || '').replace(/\D/g, '');
   return digits ? 'PYC-' + String(parseInt(digits, 10)).padStart(4, '0') : null;
@@ -49,6 +53,14 @@ exports.handler = async (event) => {
   // Spam trap: real people never see or fill the "website" field.
   if (str(b.website)) return reply(200, { success: true });
 
+  const testing = await isTester(event);
+  if (!testing && extractSessionToken(event)) {
+    return reply(403, { error: 'Your sign-in ran out. Please sign in again.' });
+  }
+  if (!REGISTRATION.volunteerOpen && !testing) {
+    return reply(403, { error: 'Volunteering is not open yet. Please follow our Facebook and Instagram pages for updates.', volunteerNotOpen: true });
+  }
+
   const v = {
     first_name: str(b.firstName, 100),
     last_name: str(b.lastName, 100),
@@ -65,7 +77,8 @@ exports.handler = async (event) => {
     experience: str(b.experience, 1000) || null,
     motivation: str(b.motivation, 1000) || null,
     guardian_consent: b.guardianConsent === true,
-    status: 'New'
+    status: 'New',
+    is_test: testing
   };
 
   const errors = [];
@@ -96,13 +109,18 @@ exports.handler = async (event) => {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     // One sign-up per email: a second tap or a retry after a timeout doesn't create a duplicate.
-    const { data: existing, error: findErr } = await supabase
-      .from('volunteer_applications').select('id').eq('email', v.email).limit(1);
-    if (findErr) throw new Error(findErr.message);
-    if (existing && existing.length) return reply(200, { success: true, duplicate: true });
+    // Tests don't count, so a tester can use one address again and still sign up for real later.
+    if (!testing) {
+      const { data: existing, error: findErr } = await supabase
+        .from('volunteer_applications').select('id').eq('email', v.email).eq('is_test', false).limit(1);
+      if (findErr) throw new Error(findErr.message);
+      if (existing && existing.length) return reply(200, { success: true, duplicate: true });
+    }
 
     const { error: insErr } = await supabase.from('volunteer_applications').insert([v]);
-    if (insErr) throw new Error(insErr.message);
+    // Before the table exists a tester can still try the form and its email; anyone else gets an error.
+    const notSaved = !!insErr && testing && noTable(insErr);
+    if (insErr && !notSaved) throw new Error(insErr.message);
 
     const name = v.first_name + ' ' + v.last_name;
     const roleNames = v.roles.map(r => ROLES[r]);
@@ -114,7 +132,7 @@ exports.handler = async (event) => {
       if (botToken && chatId) {
         await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: chatId, text: `🙋 New volunteer: ${name} (${v.age}) — ${roleNames.join(', ')}` })
+          body: JSON.stringify({ chat_id: chatId, text: `${testing ? 'TEST: ' : ''}🙋 New volunteer: ${name} (${v.age}) — ${roleNames.join(', ')}` })
         });
       }
     } catch (e) { console.error('Telegram error (non-fatal):', e.message); }
@@ -127,7 +145,7 @@ exports.handler = async (event) => {
         await api.sendTransacEmail({
           to: [{ email: v.email, name }],
           sender: { name: 'PYC 2027', email: process.env.BREVO_FROM_EMAIL || 'noreply@philippineyouthforchrist.org' },
-          subject: 'PYC 2027 — Thank you for volunteering!',
+          subject: (testing ? 'TEST: ' : '') + 'PYC 2027 — Thank you for volunteering!',
           htmlContent: `<!DOCTYPE html><html><body style="margin:0;background:#f5f5f7;font-family:-apple-system,Segoe UI,Arial,sans-serif;">
             <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:14px;overflow:hidden;">
               <div style="background:#000;color:#f5f5f7;padding:26px 28px;">
@@ -151,7 +169,7 @@ exports.handler = async (event) => {
       }
     } catch (e) { console.error('Volunteer email error (non-fatal):', e.message); }
 
-    return reply(200, { success: true });
+    return reply(200, testing ? { success: true, testing: true, notSaved } : { success: true });
   } catch (error) {
     console.error('submit-volunteer error:', error.message);
     return reply(500, { error: 'Something went wrong saving your sign-up. Please try again in a moment.' });
