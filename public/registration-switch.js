@@ -52,7 +52,7 @@ if (typeof module !== 'undefined' && module.exports) {
             '#pycHold { min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px; text-align: center; color: #f2f0f3; overflow: hidden; background: url(/img/theme/leaves-left.webp) left min(0px, calc(50vw - 720px)) top 0 / auto 100% no-repeat, url(/img/theme/leaves-right.webp) right min(0px, calc(50vw - 720px)) top 0 / auto 100% no-repeat, #4c4555; font-family: Inter, -apple-system, "Segoe UI", Arial, sans-serif; }' +
             '#pycHold .hold-theme { width: min(78vw, 400px); height: auto; margin-bottom: 34px; }' +
             '#pycHold .hold-logo { width: 120px; height: auto; margin-top: 46px; }' +
-            '#pycHold h1 { margin: 0; font-size: clamp(2.5rem, 9vw, 4rem); line-height: 1; color: #f2f0f3; }' +
+            '#pycHold h1 { margin: 0; font-size: clamp(2.5rem, 9vw, 4rem); line-height: 1; color: #f2f0f3; text-wrap: balance; }' +
             '#pycHold p { margin: 18px 0 0; max-width: 34em; font-size: 1.1rem; line-height: 1.55; color: #dcd8e0; }' +
             '#pycHold .hold-links { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }' +
             '#pycHold a { display: inline-block; padding: 13px 26px; border-radius: 999px; font-weight: 600; text-decoration: none; background: #f3a830; color: #000; }' +
