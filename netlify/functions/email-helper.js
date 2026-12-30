@@ -223,10 +223,8 @@ async function sendApprovalReceiptEmail(registrationData, hasMinorInGroup) {
     .footer { background: #f8f9fa; padding: 20px; text-align: center; color: #666; font-size: 14px; }
   </style></head><body>
   <div class="container">
-    <div class="header">
-      <h1>PYC 2027</h1>
-      <p style="margin:5px 0 0;color:rgba(212,165,86,0.7);font-size:14px;">Philippine Youth for Christ</p>
-    </div>
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
+    <div class="header"><p style="margin:0;color:#f2f0f3;font-size:15px;">Philippine Youth for Christ</p></div>
     <div class="content">
       <p style="font-size:16px;color:#333;">Dear ${registrationData.first_name},</p>
       <p style="font-size:15px;color:#555;line-height:1.6;">Greetings from PYC!</p>
@@ -275,10 +273,8 @@ async function sendRejectionEmail(registrationData) {
     .footer { background: #f8f9fa; padding: 20px; text-align: center; color: #666; font-size: 14px; }
   </style></head><body>
   <div class="container">
-    <div class="header">
-      <h1>PYC 2027</h1>
-      <p style="margin:5px 0 0;color:rgba(212,165,86,0.7);font-size:14px;">Philippine Youth for Christ</p>
-    </div>
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
+    <div class="header"><p style="margin:0;color:#f2f0f3;font-size:15px;">Philippine Youth for Christ</p></div>
     <div class="content">
       <h2 style="color:#e74c3c;">&#10060; Payment Not Verified</h2>
       <p style="font-size:16px;color:#333;">Dear ${registrationData.first_name},</p>
@@ -375,10 +371,8 @@ async function sendPycCorrectionEmail(registrationData, hasMinorInGroup) {
     .footer { background: #f8f9fa; padding: 20px; text-align: center; color: #666; font-size: 14px; }
   </style></head><body>
   <div class="container">
-    <div class="header">
-      <h1>PYC 2027</h1>
-      <p style="margin:5px 0 0;color:rgba(212,165,86,0.7);font-size:14px;">Philippine Youth for Christ</p>
-    </div>
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
+    <div class="header"><p style="margin:0;color:#f2f0f3;font-size:15px;">Philippine Youth for Christ</p></div>
     <div class="content">
       <p style="font-size:16px;color:#333;">Dear ${registrationData.first_name},</p>
       <div style="margin:0 0 20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;">

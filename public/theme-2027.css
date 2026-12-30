@@ -88,6 +88,7 @@ select:focus, textarea:focus {
     border-color: var(--pyc-accent);
     box-shadow: 0 0 0 3px rgba(239,184,102, 0.25);
 }
+input::placeholder, textarea::placeholder { color: rgba(242,240,243, 0.62) !important; opacity: 1; }
 select option { background: var(--pyc-surface); color: var(--pyc-text); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--pyc-accent); }
 
