@@ -95,6 +95,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--pyc-accent); }
 html body h1:not([class*="fa-"]):not(.material-icons),
 html body h2:not([class*="fa-"]):not(.material-icons),
 html body .login-title:not([class*="fa-"]):not(.material-icons),
+html body .share-section-title:not([class*="fa-"]):not(.material-icons),
 html body .dash-header h1:not([class*="fa-"]):not(.material-icons) {
     font-family: var(--pyc-caps) !important;
     font-weight: 400 !important;

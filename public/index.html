@@ -115,7 +115,7 @@
         .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         @media (max-width: 899px) { .banner .leaf.l { left: -34vw; } .banner .leaf.r { right: -34vw; } }
         @media (min-width: 900px) and (min-aspect-ratio: 3/2) {
-            .banner { justify-content: flex-end; padding-bottom: max(4.5vh, 28px); min-height: min(100vh, 62vw); min-height: min(100svh, 62vw); }
+            .banner { justify-content: flex-end; padding-bottom: max(4.5vh, 28px); min-height: min(100vh, 72vw); min-height: min(100svh, 72vw); }
             .banner .leaf, .banner .mark, .banner .facts-row { display: none; }
             .banner .full { display: block; position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 49% 50%; }
         }
@@ -131,10 +131,12 @@
         .shutter-slats { position: absolute; inset: 0; display: flex; }
         .slat { position: relative; height: 100%; overflow: hidden; will-change: transform; }
         .slat-img { position: absolute; top: 0; bottom: 0; background-size: cover; background-position: center; background-image: url('/img/meals-team.jpg'); }
-        .shutter-shade { position: absolute; inset: 0; background: #4c4555; opacity: 0.45; pointer-events: none; }
+        .shutter-shade { position: absolute; inset: 0; background: #1f1a25; opacity: 0.45; pointer-events: none; }
         .shutter-grad { position: absolute; left: 0; right: 0; bottom: 0; height: 66.6667%; pointer-events: none;
             background: linear-gradient(to top, rgba(38,32,45,0.65), rgba(38,32,45,0.25), rgba(38,32,45,0)); }
         .shutter-copy { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding: 24px; }
+        .shutter-copy::before { content: ""; position: absolute; inset: -90px 0 0; background: linear-gradient(to top, rgba(38,32,45,0.88), rgba(38,32,45,0.55) 55%, rgba(38,32,45,0)); }
+        .shutter-copy > * { position: relative; }
         .shutter-copy .copy-main { min-width: 0; }
         .shutter-logo { width: clamp(96px, 11vw, 150px); height: auto; margin-bottom: 18px; filter: drop-shadow(0 2px 12px rgba(38,32,45,0.45)); }
         .shutter-kicker { margin-bottom: 12px; font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: 1.3rem; letter-spacing: 0.12em; color: var(--accent); }

@@ -547,7 +547,7 @@
             <p style="font-size: 1.1rem; margin-bottom: 20px;">
                 We're excited that you want to serve at PYC 2027! Please fill out this form to help us place you in the right volunteer role.
             </p>
-            <a href="https://forms.gle/t1KbtXJ1RnYckwEj8" target="_blank" class="return-button" style="background: var(--secondary-gold); color: var(--primary-navy); display: inline-block; margin-top: 10px;">
+            <a href="/volunteer" class="return-button" style="background: var(--secondary-gold); color: var(--primary-navy); display: inline-block; margin-top: 10px;">
                 Complete Volunteer Form →
             </a>
         </div>
@@ -558,7 +558,7 @@
             <p style="font-size: 1.1rem; margin-bottom: 20px;">
                 We'd love to have you volunteer at PYC 2027! Fill out this form if you'd like to serve and help make this conference amazing.
             </p>
-            <a href="https://forms.gle/t1KbtXJ1RnYckwEj8" target="_blank" class="return-button" style="background: var(--secondary-gold); color: var(--primary-navy); display: inline-block; margin-top: 10px;">
+            <a href="/volunteer" class="return-button" style="background: var(--secondary-gold); color: var(--primary-navy); display: inline-block; margin-top: 10px;">
                 Volunteer Form →
             </a>
         </div>
@@ -654,6 +654,11 @@
         <a href="/" class="return-button">← Return to Registration Page</a>
     </div>
 
+    <script src="/registration-switch.js?v=4"></script>
+    <script>
+        // The invitation to serve shows only while the volunteer form is open.
+        if (!PYC_REGISTRATION.volunteerOpen) document.head.insertAdjacentHTML('beforeend', '<style>#volunteerMessage, #nonVolunteerMessage { display: none !important; }</style>');
+    </script>
     <script>
         // Check if this is a special person who should see the special message first
         const registrantName = sessionStorage.getItem('registrantName') || '';

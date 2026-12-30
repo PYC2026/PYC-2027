@@ -48,7 +48,7 @@ if (typeof module !== 'undefined' && module.exports) {
         var css = document.createElement('style');
         css.textContent =
             'html.pyc-held body > *:not(#pycHold) { display: none !important; }' +
-            'html.pyc-held, html.pyc-held body { background: #4c4555 !important; }' +
+            'html.pyc-held, html.pyc-held body { background: #4c4555 !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }' +
             '#pycHold { min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px; text-align: center; color: #f2f0f3; overflow: hidden; background: url(/img/theme/leaves-left.webp) left min(0px, calc(50vw - 720px)) top 0 / auto 100% no-repeat, url(/img/theme/leaves-right.webp) right min(0px, calc(50vw - 720px)) top 0 / auto 100% no-repeat, #4c4555; font-family: Inter, -apple-system, "Segoe UI", Arial, sans-serif; }' +
             '#pycHold .hold-theme { width: min(78vw, 400px); height: auto; margin-bottom: 34px; }' +
             '#pycHold .hold-logo { width: 120px; height: auto; margin-top: 46px; }' +
