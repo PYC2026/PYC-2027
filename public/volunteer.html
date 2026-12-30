@@ -1,25 +1,25 @@
 <!DOCTYPE html>
 <html lang="en" data-hold="volunteer">
 <head>
-    <script src="/registration-switch.js?v=3"></script>
+    <script src="/registration-switch.js?v=4"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Volunteer — PYC 2027</title>
     <meta name="description" content="Serve at PYC 2027, June 2–6, 2027 in Davao, Mindanao.">
     <meta property="og:title" content="Volunteer at PYC 2027">
     <meta property="og:description" content="Registration, media, music, prayer, hospitality and more. Serve at PYC 2027, June 2–6 in Davao, Mindanao.">
-    <meta property="og:image" content="https://philippineyouthforchrist.org/img/media-team.jpg">
+    <meta property="og:image" content="https://pyc2027.netlify.app/img/theme/share.jpg">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <style>
-        :root { --primary-navy: #1c1c1e; --secondary-gold: #c9b897; --light: #f5f5f5; }
+        :root { --primary-navy: #2f2937; --secondary-gold: #efb866; --light: #f2f0f3; }
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { background: #000; color: var(--light); min-height: 100vh; padding: 20px 12px 60px; line-height: 1.45; }
+        body { background: #4c4555; color: var(--light); min-height: 100vh; padding: 20px 12px 60px; line-height: 1.45; }
         input, select, button, textarea { font-family: inherit; }
         .container { max-width: 640px; margin: 0 auto; }
 
         /* Top bar (same as registration) */
-        .topbar { position: sticky; top: 0; z-index: 50; margin: -20px -12px 0; padding: 0 12px; background: rgba(0,0,0,0.92); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-bottom: 1px solid rgba(201,184,151,0.2); }
+        .topbar { position: sticky; top: 0; z-index: 50; margin: -20px -12px 0; padding: 0 12px; background: rgba(38,32,45,0.92); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-bottom: 1px solid rgba(239,184,102,0.2); }
         .topbar-inner { max-width: 640px; margin: 0 auto; min-height: 48px; display: flex; align-items: center; gap: 4px; }
         .topbar-brand { font-size: 1.15rem; margin-right: auto; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
         .topbar-brand img { height: 22px; width: auto; }
@@ -28,18 +28,18 @@
 
         .header { text-align: center; padding: 26px 0 18px; }
         .header h1 { font-size: 2.4rem; line-height: 1.05; }
-        .header p { color: rgba(245,245,245,0.7); font-size: 0.95rem; margin-top: 8px; }
+        .header p { color: rgba(242,240,243,0.82); font-size: 0.95rem; margin-top: 8px; }
 
-        .card { background: rgba(255,255,255,0.04); border: 1px solid rgba(201,184,151,0.18); border-radius: 14px; padding: 24px 20px; }
+        .card { background: rgba(255,255,255,0.04); border: 1px solid rgba(239,184,102,0.18); border-radius: 14px; padding: 24px 20px; }
         .section-header { color: var(--secondary-gold); font-size: 1.35rem; margin: 26px 0 12px; }
         .section-header:first-child { margin-top: 0; }
-        .hint { color: rgba(245,245,245,0.6); font-size: 0.85rem; margin-bottom: 12px; line-height: 1.5; }
+        .hint { color: rgba(242,240,243,0.76); font-size: 0.85rem; margin-bottom: 12px; line-height: 1.5; }
 
         .form-group { margin-bottom: 16px; }
         .form-group > label { display: block; margin-bottom: 6px; font-size: 0.9rem; font-weight: 500; }
-        .required { color: #e8826a; }
+        .required { color: #ffa89c; }
         .form-group input[type="text"], .form-group input[type="email"], .form-group input[type="tel"], .form-group select, .form-group textarea {
-            width: 100%; padding: 13px 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(201,184,151,0.25);
+            width: 100%; padding: 13px 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(239,184,102,0.25);
             border-radius: 12px; color: var(--light); font-size: 16px; min-height: 50px;
         }
         .form-group textarea { min-height: 96px; resize: vertical; line-height: 1.45; }
@@ -58,30 +58,30 @@
         .choice {
             position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px;
             padding: 14px 16px 14px 44px; min-height: 60px; border-radius: 12px; cursor: pointer;
-            background: rgba(255,255,255,0.04); border: 1.5px solid rgba(201,184,151,0.22);
+            background: rgba(255,255,255,0.04); border: 1.5px solid rgba(239,184,102,0.22);
             transition: border-color .15s, background .15s;
         }
         .choice input { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; accent-color: var(--secondary-gold); }
-        .choice.selected { border-color: var(--secondary-gold); background: rgba(201,184,151,0.12); }
+        .choice.selected { border-color: var(--secondary-gold); background: rgba(239,184,102,0.12); }
         .choice-title { font-weight: 600; font-size: 0.95rem; }
-        .choice-desc { font-size: 0.78rem; color: rgba(245,245,245,0.58); }
+        .choice-desc { font-size: 0.78rem; color: rgba(242,240,243,0.76); }
 
-        .field-error { color: #e8826a; font-size: 0.8rem; margin-top: 6px; display: none; }
+        .field-error { color: #ffa89c; font-size: 0.8rem; margin-top: 6px; display: none; }
         .field-error.show { display: block; }
         .alert { padding: 13px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 0.88rem; display: none; }
         .alert.show { display: block; }
-        .alert-error { background: rgba(231,76,60,0.12); border: 1px solid rgba(231,76,60,0.35); color: #e8826a; }
-        .alert-info { background: rgba(201,184,151,0.1); border: 1px solid rgba(201,184,151,0.3); color: var(--secondary-gold); }
+        .alert-error { background: rgba(231,76,60,0.12); border: 1px solid rgba(231,76,60,0.35); color: #ffa89c; }
+        .alert-info { background: rgba(239,184,102,0.1); border: 1px solid rgba(239,184,102,0.3); color: var(--secondary-gold); }
 
         .btn { width: 100%; padding: 16px; border-radius: 980px; font-weight: 700; font-size: 1.05rem; cursor: pointer; border: none; min-height: 54px; margin-top: 22px;
-            background: linear-gradient(135deg, var(--secondary-gold), #b5a27f); color: #1c1c1e; }
+            background: linear-gradient(135deg, var(--secondary-gold), #e0a04a); color: #2f2937; }
         .btn:disabled { opacity: 0.6; cursor: default; }
         .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
         /* Done */
         .done { text-align: center; padding: 8px 0; }
         .done-icon { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; background: rgba(39,174,96,0.15); border: 2px solid #27ae60; color: #4cd68a; font-size: 2.2rem; }
-        .done p { line-height: 1.6; color: rgba(245,245,245,0.85); margin-top: 10px; }
+        .done p { line-height: 1.6; color: rgba(242,240,243,0.85); margin-top: 10px; }
         .done .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
         @media (max-width: 480px) {
@@ -89,7 +89,7 @@
             .form-row, .choice-grid { grid-template-columns: 1fr; }
         }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="topbar">
@@ -213,7 +213,7 @@
 
                 <h2 class="section-header">A few more questions</h2>
                 <div class="form-group">
-                    <label for="pycNumber">PYC number <span style="color:rgba(245,245,245,0.5);font-weight:400;">(if you&rsquo;ve already registered)</span></label>
+                    <label for="pycNumber">PYC number <span style="color:rgba(242,240,243,0.7);font-weight:400;">(if you&rsquo;ve already registered)</span></label>
                     <input type="text" id="pycNumber" placeholder="e.g. PYC-0487">
                 </div>
                 <div class="form-group">
@@ -349,10 +349,10 @@
         function showTestingBar() {
             var bar = document.createElement('div');
             bar.id = 'testingBar';
-            bar.style.cssText = 'position:relative;z-index:60;margin:-20px -12px 20px;background:#ffd60a;color:#1d1d1f;padding:10px 16px;text-align:center;font:600 15px/1.4 Inter,-apple-system,"Segoe UI",Arial,sans-serif;';
+            bar.style.cssText = 'position:relative;z-index:60;margin:-20px -12px 20px;background:#ffd60a;color:#2f2937;padding:10px 16px;text-align:center;font:600 15px/1.4 Inter,-apple-system,"Segoe UI",Arial,sans-serif;';
             bar.textContent = 'Testing mode. Everything you submit is marked as a test. ';
             var out = document.createElement('a');
-            out.href = '#'; out.textContent = 'Leave testing mode'; out.style.cssText = 'color:#1d1d1f;text-decoration:underline;';
+            out.href = '#'; out.textContent = 'Leave testing mode'; out.style.cssText = 'color:#2f2937;text-decoration:underline;';
             out.addEventListener('click', function (e) {
                 e.preventDefault();
                 try { sessionStorage.removeItem('pycTester'); } catch (x) {}

@@ -61,7 +61,7 @@ Testing mode and everything saved is marked as a test. On a phone:
 ## Still waiting on decisions
 - Meal slots for June 2–6 (placeholder list in `netlify/functions/meal-redeem.js`).
 - Registration close date for 2027 (`REGISTRATION_CLOSE_AT` in `registration-settings.js`, now none).
-- Exact venue in Davao, theme and banner (shown as to be announced), and prices (shown as TBA).
+- Exact venue in Davao (shown as to be announced) and prices (shown as TBA).
 - Accommodation / tents (2026 halls don't apply). If the room assignment tool is used, it can send roommate names to an outside AI service: add that to the Data Privacy notice first.
 - Payment receivers for 2027 (GCash A–D, BDO, BPI).
 - Data Privacy (`docs/policies/data-privacy.html`): written from what the site collects, not legally reviewed. Still to add: a data protection officer or privacy contact, and how long records are kept.

@@ -27,10 +27,10 @@ import os; HERE=os.path.dirname(os.path.abspath(__file__)); R=HERE+'/../../publi
 D='/usr/share/fonts/opentype/inter/'
 for n,s in (('R','Inter-Regular'),('S','Inter-SemiBold'),('B','InterDisplay-Bold')): conv(D+s+'.otf',s+'.ttf'); pdfmetrics.registerFont(TTFont(n,s+'.ttf'))
 W,H=396,612
-INK,DIM,GOLD=C('#1d1d1f'),C('#6e6e73'),C('#946414')
+INK,DIM,PLUM=C('#2f2937'),C('#675f70'),C('#4c4555')
 body=PS('b',fontName='R',fontSize=12,leading=18,textColor=INK,spaceAfter=9)
-h3=PS('h',fontName='S',fontSize=13.5,leading=18,textColor=GOLD,spaceBefore=10,spaceAfter=5,keepWithNext=1)
-li=PS('l',parent=body,bulletFontName='R',bulletFontSize=12,leftIndent=20,bulletIndent=2,spaceAfter=6); note=PS('n',parent=body,fontSize=11,leading=16.5,textColor=C('#3a3a3c'),spaceAfter=0)
+h3=PS('h',fontName='S',fontSize=13.5,leading=18,textColor=PLUM,spaceBefore=10,spaceAfter=5,keepWithNext=1)
+li=PS('l',parent=body,bulletFontName='R',bulletFontSize=12,leftIndent=20,bulletIndent=2,spaceAfter=6); note=PS('n',parent=body,fontSize=11,leading=16.5,textColor=C('#3a3342'),spaceAfter=0)
 class P(HTMLParser):
     def __init__(s): super().__init__(); s.out=[]; s.buf=None; s.kind=None; s.n=None; s.skip=0; s.text=[]
     def start(s,k): s.flush(); s.kind=k; s.buf=''
@@ -71,13 +71,13 @@ def make(src,mid,out):
     st=[Paragraph(html.escape(title,quote=False),PS('t',fontName='B',fontSize=25,leading=30,textColor=INK,spaceAfter=4)),Paragraph('June 2\u20136, 2027 \u00b7 Davao, Mindanao \u00b7 Venue to be announced',PS('d',fontName='R',fontSize=10,leading=14,textColor=DIM,spaceAfter=14))]
     for k,t,b in p.out:
         if k=='note':
-            tb=Table([[Paragraph(t,note)]],colWidths=[W-72]); tb.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),C('#f5f5f7')),('LINEBEFORE',(0,0),(0,-1),3,C('#d4a556')),('LEFTPADDING',(0,0),(-1,-1),12),('RIGHTPADDING',(0,0),(-1,-1),10),('TOPPADDING',(0,0),(-1,-1),9),('BOTTOMPADDING',(0,0),(-1,-1),10)])); st+=[Spacer(1,3),tb,Spacer(1,9)]
+            tb=Table([[Paragraph(t,note)]],colWidths=[W-72]); tb.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),C('#f2f0f3')),('LINEBEFORE',(0,0),(0,-1),3,C('#f3a830')),('LEFTPADDING',(0,0),(-1,-1),12),('RIGHTPADDING',(0,0),(-1,-1),10),('TOPPADDING',(0,0),(-1,-1),9),('BOTTOMPADDING',(0,0),(-1,-1),10)])); st+=[Spacer(1,3),tb,Spacer(1,9)]
         else: st.append(Paragraph(t,{'p':body,'h3':h3,'li':li}[k],bulletText=b))
     def page(c,d):
         first=d.page==1
         if first:
-            c.setFillColor(C('#000000')); c.rect(0,H-84,W,84,stroke=0,fill=1); c.drawImage(R+'img/pyc-logo.png',36,H-66,width=104,height=48,mask='auto')
-            c.setFillColor(C('#d4a556')); c.setFont('S',11); c.drawRightString(W-36,H-46,'PYC 2027')
+            c.setFillColor(C('#4c4555')); c.rect(0,H-84,W,84,stroke=0,fill=1); c.drawImage(R+'img/pyc-logo.png',36,H-66,width=104,height=48,mask='auto')
+            c.setFillColor(C('#f3a830')); c.setFont('S',11); c.drawRightString(W-36,H-46,'PYC 2027')
         c.setFillColor(DIM); c.setFont('R',8.5); c.drawString(36,24,'Philippine Youth for Christ'); c.drawRightString(W-36,24,'Page %d'%d.page)
     from reportlab.platypus import NextPageTemplate
     doc=BaseDocTemplate(R+out,pagesize=(W,H),title='PYC 2027 '+title,author='Philippine Youth for Christ',subject=title)

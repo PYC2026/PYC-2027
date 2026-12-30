@@ -209,8 +209,8 @@ async function sendResubmissionEmail(registration) {
       display: block;
     }
     .header {
-      background: linear-gradient(135deg, #1a2332 0%, #2a3f5f 100%);
-      color: #d4a556;
+      background: #4c4555;
+      color: #f3a830;
       padding: 20px;
       text-align: center;
     }
@@ -242,15 +242,15 @@ async function sendResubmissionEmail(registration) {
       margin: 15px 0;
     }
     .social-links a {
-      color: #d4a556;
-      text-decoration: none;
+      color: #4c4555;
+      text-decoration: underline;
       margin: 0 10px;
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <img src="${process.env.URL || 'https://philippineyouthforchrist.org'}/img/worship.jpg" alt="PYC 2027" class="banner-image">
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" class="banner-image" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
     <div class="header">
       <p style="color: #f5f5f5 !important;">June 2-6 • Davao, Mindanao • Venue to be announced</p>
     </div>
@@ -274,6 +274,7 @@ async function sendResubmissionEmail(registration) {
     </div>
 
     <div class="footer">
+      <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/logo-plum.png" alt="PYC" width="110" height="60" style="display:inline-block;width:110px;height:60px;border-radius:8px;background:#4c4555;color:#f2f0f3;">
       <p><strong>Philippine Youth for Christ</strong></p>
       <p style="color: #999 !important;">June 2-6 | Davao, Mindanao | Venue to be announced</p>
       <div class="social-links">

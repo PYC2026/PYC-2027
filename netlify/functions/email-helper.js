@@ -50,8 +50,8 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
   }
 
   const paymentStatusMessage = isStripe
-    ? '<h2 style="color:#1a2332;">&#9989; Payment Confirmed!</h2><p><strong>Your payment has been successfully processed.</strong></p>'
-    : '<h2 style="color:#1a2332;">&#128203; Payment Under Review</h2><p><strong>Your payment proof has been received and is under review.</strong></p><p>You will receive another email once your payment is verified.</p>';
+    ? '<h2 style="color:#4c4555;">&#9989; Payment Confirmed!</h2><p><strong>Your payment has been successfully processed.</strong></p>'
+    : '<h2 style="color:#4c4555;">&#128203; Payment Under Review</h2><p><strong>Your payment proof has been received and is under review.</strong></p><p>You will receive another email once your payment is verified.</p>';
 
   // Build group members HTML
   let groupMembersHtml = '';
@@ -64,12 +64,12 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
     const getMemberAmt = (m) => m.total_amount || emailMealPrices[m.meal_plan] || 0;
 
     groupMembersHtml = `
-      <h2 style="color:#1a2332;margin-top:30px;">&#128101; Group Members (${groupMembers.length} total)</h2>
-      <div style="background:#f8f9fa;border-left:4px solid #d4a556;padding:20px;margin:20px 0;border-radius:4px;">
+      <h2 style="color:#4c4555;margin-top:30px;">&#128101; Group Members (${groupMembers.length} total)</h2>
+      <div style="background:#f8f9fa;border-left:4px solid #f3a830;padding:20px;margin:20px 0;border-radius:4px;">
         ${groupMembers.map((m, i) => `
           <div style="padding:10px 0;${i < groupMembers.length - 1 ? 'border-bottom:1px solid #e0e0e0;' : ''}">
             <div style="display:flex;justify-content:space-between;">
-              <span style="font-weight:600;color:#1a2332;">${m.first_name} ${m.last_name} ${m.is_primary ? '(Primary)' : ''}</span>
+              <span style="font-weight:600;color:#4c4555;">${m.first_name} ${m.last_name} ${m.is_primary ? '(Primary)' : ''}</span>
               <span style="color:#555;">${mealPlanNames[m.meal_plan] || m.meal_plan}</span>
             </div>
             <div style="display:flex;justify-content:space-between;margin-top:5px;">
@@ -79,7 +79,7 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
           </div>
         `).join('')}
       </div>
-      <div style="background:#d4a556;color:white;padding:15px 20px;margin:20px 0;border-radius:8px;display:flex;justify-content:space-between;font-size:18px;font-weight:bold;">
+      <div style="background:#f3a830;color:#2b2532;padding:15px 20px;margin:20px 0;border-radius:8px;display:flex;justify-content:space-between;font-size:18px;font-weight:bold;">
         <span>Group Total:</span>
         <span>\u20B1${groupTotalAmount.toFixed(2)}</span>
       </div>`;
@@ -88,20 +88,20 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
   const emailHtml = `<!DOCTYPE html><html><head><style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f5f5; margin: 0; padding: 0; }
     .container { max-width: 600px; margin: 40px auto; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-    .header { background: linear-gradient(135deg, #1a2332 0%, #2a3f5f 100%); color: #d4a556; padding: 20px; text-align: center; }
+    .header { background: #4c4555; color: #f3a830; padding: 20px; text-align: center; }
     .header h1 { margin: 0; font-size: 32px; letter-spacing: 2px; }
     .content { padding: 40px 30px; }
-    .info-box { background: #f8f9fa; border-left: 4px solid #d4a556; padding: 20px; margin: 20px 0; border-radius: 4px; }
+    .info-box { background: #f8f9fa; border-left: 4px solid #f3a830; padding: 20px; margin: 20px 0; border-radius: 4px; }
     .info-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #e0e0e0; }
     .info-row:last-child { border-bottom: none; }
-    .info-label { font-weight: 600; color: #1a2332; }
+    .info-label { font-weight: 600; color: #4c4555; }
     .info-value { color: #555; }
     .footer { background: #f8f9fa; padding: 20px; text-align: center; color: #666; font-size: 14px; }
     .social-links { margin: 15px 0; }
-    .social-links a { color: #d4a556; text-decoration: none; margin: 0 10px; }
+    .social-links a { color: #4c4555; text-decoration: underline; margin: 0 10px; }
   </style></head><body>
   <div class="container">
-    <img src="${process.env.URL || 'https://philippineyouthforchrist.org'}/img/worship.jpg" alt="PYC 2027" style="width:100%;display:block;">
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
     <div class="header"><p style="color:#f5f5f5;">June 2-6 &bull; Davao, Mindanao &bull; Venue to be announced</p></div>
     <div class="content">
       ${paymentStatusMessage}
@@ -124,7 +124,7 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
       ${groupMembersHtml}
 
       ${!isGroup ? `
-      <div style="background:#d4a556;color:white;padding:15px 20px;margin:20px 0;border-radius:8px;display:flex;justify-content:space-between;font-size:18px;font-weight:bold;">
+      <div style="background:#f3a830;color:#2b2532;padding:15px 20px;margin:20px 0;border-radius:8px;display:flex;justify-content:space-between;font-size:18px;font-weight:bold;">
         <span>Total Amount:</span>
         <span>\u20B1${(registrationData.total_amount || 0).toFixed(2)}</span>
       </div>` : ''}
@@ -134,6 +134,7 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
       </p>
     </div>
     <div class="footer">
+      <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/logo-plum.png" alt="PYC" width="110" height="60" style="display:inline-block;width:110px;height:60px;border-radius:8px;background:#4c4555;color:#f2f0f3;">
       <p><strong>Philippine Youth for Christ</strong></p>
       <p style="color:#999;">June 2-6 | Davao, Mindanao | Venue to be announced</p>
       <div class="social-links">
@@ -185,8 +186,9 @@ async function sendApprovalReceiptEmail(registrationData, hasMinorInGroup) {
 
   const receiptCard = `
     <div style="max-width:550px;margin:20px auto;background:#fff;border:1px solid #ddd;border-radius:4px;overflow:hidden;font-family:Arial,sans-serif;">
-      <div style="background:#1a2332;padding:18px;text-align:center;">
-        <h2 style="margin:0;color:#d4a556;font-size:22px;font-style:italic;font-weight:bold;">PYC 2027</h2>
+      <div style="background:#4c4555;padding:18px;text-align:center;">
+        <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/logo-plum.png" alt="Philippine Youth for Christ" width="147" height="80" style="display:inline-block;width:147px;height:80px;color:#f2f0f3;">
+        <h2 style="margin:4px 0 0;color:#f3a830;font-size:20px;font-weight:bold;">PYC 2027</h2>
       </div>
       <div style="padding:30px 35px;background:#fff url('') no-repeat center;background-size:contain;">
         <table style="width:100%;border-collapse:collapse;font-size:14px;">
@@ -206,7 +208,7 @@ async function sendApprovalReceiptEmail(registrationData, hasMinorInGroup) {
       </div>
       ${/^PYC-\d{4,5}$/.test(confNum) ? `
       <div style="text-align:center;padding:10px 20px 24px;border-top:1px solid #eee;">
-        <p style="margin:12px 0 8px;font-size:14px;font-weight:bold;color:#1a2332;">Your check-in QR code</p>
+        <p style="margin:12px 0 8px;font-size:14px;font-weight:bold;color:#4c4555;">Your check-in QR code</p>
         <img src="${process.env.URL || 'https://philippineyouthforchrist.org'}/.netlify/functions/qr?c=${confNum}" alt="QR code for ${confNum}" width="180" height="180" style="display:inline-block;width:180px;height:180px;">
         <p style="margin:8px 0 0;font-size:12px;color:#888;">Show this at on-site check-in. If the image doesn't load, just give your number: <strong>${confNum}</strong></p>
       </div>` : ''}
@@ -215,24 +217,22 @@ async function sendApprovalReceiptEmail(registrationData, hasMinorInGroup) {
   const emailHtml = `<!DOCTYPE html><html><head><style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f5f5; margin: 0; padding: 0; }
     .container { max-width: 600px; margin: 40px auto; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-    .header { background: linear-gradient(135deg, #1a2332 0%, #2a3f5f 100%); color: #d4a556; padding: 20px; text-align: center; }
+    .header { background: #4c4555; color: #f3a830; padding: 20px; text-align: center; }
     .header h1 { margin: 0; font-size: 28px; letter-spacing: 2px; }
     .content { padding: 30px; }
     .footer { background: #f8f9fa; padding: 20px; text-align: center; color: #666; font-size: 14px; }
   </style></head><body>
   <div class="container">
-    <div class="header">
-      <h1>PYC 2027</h1>
-      <p style="margin:5px 0 0;color:rgba(212,165,86,0.7);font-size:14px;">Philippine Youth for Christ</p>
-    </div>
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
+    <div class="header"><p style="margin:0;color:#f2f0f3;font-size:15px;">Philippine Youth for Christ</p></div>
     <div class="content">
       <p style="font-size:16px;color:#333;">Dear ${registrationData.first_name},</p>
       <p style="font-size:15px;color:#555;line-height:1.6;">Greetings from PYC!</p>
       <p style="font-size:15px;color:#555;line-height:1.6;">We would like to confirm your registration for PYC 2027. Please see attached receipt to be presented during the on-site registration.</p>
-      <p style="font-size:15px;color:#555;line-height:1.6;">See you in Davao! We will announce the exact venue on our <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" style="color:#946414;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" style="color:#946414;">Instagram</a> pages.</p>
+      <p style="font-size:15px;color:#555;line-height:1.6;">See you in Davao! We will announce the exact venue on our <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" style="color:#4c4555;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" style="color:#4c4555;">Instagram</a> pages.</p>
       ${receiptCard}
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:25px;"><strong>Important:</strong> Please bring a valid ID for on-site check-in.</p>
-      ${showWaiverReminder ? '<div style="margin-top:20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;"><p style="font-size:15px;color:#333;margin:0 0 8px;"><strong>Minor Waiver Required</strong></p><p style="font-size:14px;color:#555;line-height:1.6;margin:0;">Since there is a registrant under 18 in this registration, a signed and printed <strong>Minor Waiver Form</strong> must be brought to the conference and submitted to the organizers upon check-in. Please download the waiver below if you need another copy:</p><p style="margin:12px 0 0;"><a href="' + (process.env.URL || 'https://philippineyouthforchrist.org') + '/PYC_2026_Minor_Waiver.pdf" style="color:#d4a556;font-weight:600;text-decoration:underline;">Download Minor Waiver Form</a></p></div>' : ''}
+      ${showWaiverReminder ? '<div style="margin-top:20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;"><p style="font-size:15px;color:#333;margin:0 0 8px;"><strong>Minor Waiver Required</strong></p><p style="font-size:14px;color:#555;line-height:1.6;margin:0;">Since there is a registrant under 18 in this registration, a signed and printed <strong>Minor Waiver Form</strong> must be brought to the conference and submitted to the organizers upon check-in. Please download the waiver below if you need another copy:</p><p style="margin:12px 0 0;"><a href="' + (process.env.URL || 'https://philippineyouthforchrist.org') + '/PYC_2026_Minor_Waiver.pdf" style="color:#f3a830;font-weight:600;text-decoration:underline;">Download Minor Waiver Form</a></p></div>' : ''}
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:25px;">Blessings,<br><strong>Registration Team</strong></p>
     </div>
     <div class="footer">
@@ -267,16 +267,14 @@ async function sendRejectionEmail(registrationData) {
   const emailHtml = `<!DOCTYPE html><html><head><style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f5f5; margin: 0; padding: 0; }
     .container { max-width: 600px; margin: 40px auto; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-    .header { background: linear-gradient(135deg, #1a2332 0%, #2a3f5f 100%); color: #d4a556; padding: 20px; text-align: center; }
+    .header { background: #4c4555; color: #f3a830; padding: 20px; text-align: center; }
     .header h1 { margin: 0; font-size: 28px; letter-spacing: 2px; }
     .content { padding: 30px; }
     .footer { background: #f8f9fa; padding: 20px; text-align: center; color: #666; font-size: 14px; }
   </style></head><body>
   <div class="container">
-    <div class="header">
-      <h1>PYC 2027</h1>
-      <p style="margin:5px 0 0;color:rgba(212,165,86,0.7);font-size:14px;">Philippine Youth for Christ</p>
-    </div>
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
+    <div class="header"><p style="margin:0;color:#f2f0f3;font-size:15px;">Philippine Youth for Christ</p></div>
     <div class="content">
       <h2 style="color:#e74c3c;">&#10060; Payment Not Verified</h2>
       <p style="font-size:16px;color:#333;">Dear ${registrationData.first_name},</p>
@@ -288,11 +286,12 @@ async function sendRejectionEmail(registrationData) {
       </ul>
       <p style="font-size:15px;color:#555;line-height:1.6;"><strong>What to do next:</strong> Please resubmit your payment proof using the link below. Make sure the screenshot clearly shows the transaction amount, date, and reference number.</p>
       <div style="text-align:center;margin:25px 0;">
-        <a href="${process.env.URL || 'https://philippineyouthforchrist.org'}/resubmit-payment" style="display:inline-block;background:#d4a556;color:#1a2332;padding:14px 30px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;">Resubmit Payment Proof</a>
+        <a href="${process.env.URL || 'https://philippineyouthforchrist.org'}/resubmit-payment" style="display:inline-block;background:#f3a830;color:#2b2532;padding:14px 30px;border-radius:8px;text-decoration:none;font-weight:700;font-size:15px;">Resubmit Payment Proof</a>
       </div>
       <p style="font-size:14px;color:#888;">Your registration number: <strong>${confNum}</strong></p>
     </div>
     <div class="footer">
+      <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/logo-plum.png" alt="PYC" width="110" height="60" style="display:inline-block;width:110px;height:60px;border-radius:8px;background:#4c4555;color:#f2f0f3;">
       <p><strong>Philippine Youth for Christ</strong></p>
       <p style="color:#999;">June 2-6 | Davao, Mindanao | Venue to be announced</p>
     </div>
@@ -335,8 +334,9 @@ async function sendPycCorrectionEmail(registrationData, hasMinorInGroup) {
 
   const receiptCard = `
     <div style="max-width:550px;margin:20px auto;background:#fff;border:1px solid #ddd;border-radius:4px;overflow:hidden;font-family:Arial,sans-serif;">
-      <div style="background:#1a2332;padding:18px;text-align:center;">
-        <h2 style="margin:0;color:#d4a556;font-size:22px;font-style:italic;font-weight:bold;">PYC 2027</h2>
+      <div style="background:#4c4555;padding:18px;text-align:center;">
+        <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/logo-plum.png" alt="Philippine Youth for Christ" width="147" height="80" style="display:inline-block;width:147px;height:80px;color:#f2f0f3;">
+        <h2 style="margin:4px 0 0;color:#f3a830;font-size:20px;font-weight:bold;">PYC 2027</h2>
       </div>
       <div style="padding:30px 35px;background:#fff;">
         <table style="width:100%;border-collapse:collapse;font-size:14px;">
@@ -356,7 +356,7 @@ async function sendPycCorrectionEmail(registrationData, hasMinorInGroup) {
       </div>
       ${/^PYC-\d{4,5}$/.test(confNum) ? `
       <div style="text-align:center;padding:10px 20px 24px;border-top:1px solid #eee;">
-        <p style="margin:12px 0 8px;font-size:14px;font-weight:bold;color:#1a2332;">Your check-in QR code</p>
+        <p style="margin:12px 0 8px;font-size:14px;font-weight:bold;color:#4c4555;">Your check-in QR code</p>
         <img src="${process.env.URL || 'https://philippineyouthforchrist.org'}/.netlify/functions/qr?c=${confNum}" alt="QR code for ${confNum}" width="180" height="180" style="display:inline-block;width:180px;height:180px;">
         <p style="margin:8px 0 0;font-size:12px;color:#888;">Show this at on-site check-in. If the image doesn't load, just give your number: <strong>${confNum}</strong></p>
       </div>` : ''}
@@ -365,27 +365,25 @@ async function sendPycCorrectionEmail(registrationData, hasMinorInGroup) {
   const emailHtml = `<!DOCTYPE html><html><head><style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f5f5; margin: 0; padding: 0; }
     .container { max-width: 600px; margin: 40px auto; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-    .header { background: linear-gradient(135deg, #1a2332 0%, #2a3f5f 100%); color: #d4a556; padding: 20px; text-align: center; }
+    .header { background: #4c4555; color: #f3a830; padding: 20px; text-align: center; }
     .header h1 { margin: 0; font-size: 28px; letter-spacing: 2px; }
     .content { padding: 30px; }
     .footer { background: #f8f9fa; padding: 20px; text-align: center; color: #666; font-size: 14px; }
   </style></head><body>
   <div class="container">
-    <div class="header">
-      <h1>PYC 2027</h1>
-      <p style="margin:5px 0 0;color:rgba(212,165,86,0.7);font-size:14px;">Philippine Youth for Christ</p>
-    </div>
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
+    <div class="header"><p style="margin:0;color:#f2f0f3;font-size:15px;">Philippine Youth for Christ</p></div>
     <div class="content">
       <p style="font-size:16px;color:#333;">Dear ${registrationData.first_name},</p>
       <div style="margin:0 0 20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;">
         <p style="font-size:15px;color:#333;margin:0 0 8px;"><strong>Update to Your Confirmation Number</strong></p>
-        <p style="font-size:14px;color:#555;line-height:1.6;margin:0;">We're sorry &mdash; due to a technical issue, your PYC confirmation number was not assigned correctly. We've now fixed this. Your correct confirmation number is <strong style="color:#1a2332;">${confNum}</strong>. Please disregard any number you may have received in a previous email and use this one going forward.</p>
+        <p style="font-size:14px;color:#555;line-height:1.6;margin:0;">We're sorry &mdash; due to a technical issue, your PYC confirmation number was not assigned correctly. We've now fixed this. Your correct confirmation number is <strong style="color:#4c4555;">${confNum}</strong>. Please disregard any number you may have received in a previous email and use this one going forward.</p>
       </div>
       <p style="font-size:15px;color:#555;line-height:1.6;">Your registration for PYC 2027 is confirmed. Please see the receipt below to be presented during on-site registration.</p>
-      <p style="font-size:15px;color:#555;line-height:1.6;">See you in Davao! We will announce the exact venue on our <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" style="color:#946414;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" style="color:#946414;">Instagram</a> pages.</p>
+      <p style="font-size:15px;color:#555;line-height:1.6;">See you in Davao! We will announce the exact venue on our <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" style="color:#4c4555;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" style="color:#4c4555;">Instagram</a> pages.</p>
       ${receiptCard}
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:25px;"><strong>Important:</strong> Please bring a valid ID for on-site check-in.</p>
-      ${showWaiverReminder ? '<div style="margin-top:20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;"><p style="font-size:15px;color:#333;margin:0 0 8px;"><strong>Minor Waiver Required</strong></p><p style="font-size:14px;color:#555;line-height:1.6;margin:0;">Since there is a registrant under 18 in this registration, a signed and printed <strong>Minor Waiver Form</strong> must be brought to the conference and submitted to the organizers upon check-in. Please download the waiver below if you need another copy:</p><p style="margin:12px 0 0;"><a href="' + (process.env.URL || 'https://philippineyouthforchrist.org') + '/PYC_2026_Minor_Waiver.pdf" style="color:#d4a556;font-weight:600;text-decoration:underline;">Download Minor Waiver Form</a></p></div>' : ''}
+      ${showWaiverReminder ? '<div style="margin-top:20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;"><p style="font-size:15px;color:#333;margin:0 0 8px;"><strong>Minor Waiver Required</strong></p><p style="font-size:14px;color:#555;line-height:1.6;margin:0;">Since there is a registrant under 18 in this registration, a signed and printed <strong>Minor Waiver Form</strong> must be brought to the conference and submitted to the organizers upon check-in. Please download the waiver below if you need another copy:</p><p style="margin:12px 0 0;"><a href="' + (process.env.URL || 'https://philippineyouthforchrist.org') + '/PYC_2026_Minor_Waiver.pdf" style="color:#f3a830;font-weight:600;text-decoration:underline;">Download Minor Waiver Form</a></p></div>' : ''}
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:25px;">Thank you for your patience, and our apologies for any confusion.</p>
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:10px;">Blessings,<br><strong>Registration Team</strong></p>
     </div>

@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html lang="en" data-hold="lodging">
 <head>
-    <script src="/registration-switch.js?v=3"></script>
+    <script src="/registration-switch.js?v=4"></script>
     <meta charset="UTF-8">
         <meta property="og:title" content="PYC 2027 — Book Your Accommodation">
     <meta property="og:description" content="Reserve your accommodation for Philippine Youth for Christ 2027 — June 2-6, Davao, Mindanao">
-    <meta property="og:image" content="https://philippineyouthforchrist.org/img/worship.jpg">
+    <meta property="og:image" content="https://pyc2027.netlify.app/img/theme/share.jpg">
     <meta property="og:url" content="https://philippineyouthforchrist.org/accommodations">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="PYC 2027 — Book Your Accommodation">
     <meta name="twitter:description" content="Reserve your accommodation for PYC 2027">
-    <meta name="twitter:image" content="https://philippineyouthforchrist.org/img/worship.jpg">
+    <meta name="twitter:image" content="https://pyc2027.netlify.app/img/theme/share.jpg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -21,136 +21,136 @@
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        :root { --primary-navy: #1c1c1e; --secondary-gold: #c9b897; --accent-blue: #4a7c9e; --text-light: #f5f5f5; --background-overlay: rgba(28, 28, 30, 0.92); --success: #27ae60; --danger: #e74c3c; }
-        html { background: #000000; }
-        body { font-family: 'Montserrat', sans-serif; background-color: #000000; background: linear-gradient(135deg, #000000 0%, #1c1c1e 50%, #2c2c2e 100%); background-attachment: fixed; color: var(--text-light); min-height: 100vh; overscroll-behavior: none; overflow-x: hidden; }
-        body::before { content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 20% 30%, rgba(74,124,158,0.1) 0%, transparent 50%), radial-gradient(circle at 80% 70%, rgba(201, 184, 151,0.08) 0%, transparent 50%); pointer-events: none; z-index: 1; }
+        :root { --primary-navy: #2f2937; --secondary-gold: #efb866; --accent-blue: #4a7c9e; --text-light: #f2f0f3; --background-overlay: rgba(47,41,55, 0.92); --success: #27ae60; --danger: #e74c3c; }
+        html { background: #4c4555; }
+        body { font-family: 'Montserrat', sans-serif; background-color: #4c4555; background: linear-gradient(135deg, #4c4555 0%, #2f2937 50%, #3d3646 100%); background-attachment: fixed; color: var(--text-light); min-height: 100vh; overscroll-behavior: none; overflow-x: hidden; }
+        body::before { content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 20% 30%, rgba(74,124,158,0.1) 0%, transparent 50%), radial-gradient(circle at 80% 70%, rgba(239,184,102,0.08) 0%, transparent 50%); pointer-events: none; z-index: 1; }
         .stars { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
         .star { position: absolute; background: white; border-radius: 50%; box-shadow: 0 0 3px rgba(255,255,255,0.8); filter: blur(0.5px); animation: twinkle 3s infinite; }
         @keyframes twinkle { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
         @keyframes shimmer-slide { to { transform:translateX(100%); } }
         @keyframes shimmer2 { 0%{background-position:0% 0%;} 100%{background-position:-200% 0%;} }
-        @keyframes pulse-glow { 0%,100%{box-shadow:0 0 15px rgba(201, 184, 151,0.3);} 50%{box-shadow:0 0 30px rgba(201, 184, 151,0.6);} }
+        @keyframes pulse-glow { 0%,100%{box-shadow:0 0 15px rgba(239,184,102,0.3);} 50%{box-shadow:0 0 30px rgba(239,184,102,0.6);} }
         .shimmer-btn { position:relative; overflow:hidden; }
         .shimmer-btn::after { content:''; position:absolute; top:0; left:-100%; width:100%; height:100%; background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,0.25) 50%,transparent 80%); animation:shimmer-slide 2.5s infinite; }
         .shimmer-btn-dark { animation:shimmer2 2s infinite linear; background-size:200% 100%; }
-        .confirm-overlay { position:fixed; inset:0; z-index:1000000; background:rgba(0,0,0,0.85); display:flex; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(8px); }
-        .confirm-box { background:rgba(28, 28, 30,0.98); border:2px solid rgba(201, 184, 151,0.3); border-radius:20px; padding:40px 30px; max-width:400px; width:100%; text-align:center; animation:pulse-glow 2s infinite; }
-        .feedback-box { background:rgba(28, 28, 30,0.98); border:2px solid rgba(201, 184, 151,0.3); border-radius:20px; padding:30px 24px; max-width:440px; width:100%; }
+        .confirm-overlay { position:fixed; inset:0; z-index:1000000; background:rgba(38,32,45,0.85); display:flex; align-items:center; justify-content:center; padding:20px; backdrop-filter:blur(8px); }
+        .confirm-box { background:rgba(47,41,55,0.98); border:2px solid rgba(239,184,102,0.3); border-radius:20px; padding:40px 30px; max-width:400px; width:100%; text-align:center; animation:pulse-glow 2s infinite; }
+        .feedback-box { background:rgba(47,41,55,0.98); border:2px solid rgba(239,184,102,0.3); border-radius:20px; padding:30px 24px; max-width:440px; width:100%; }
         .emoji-btn { width:48px; height:48px; border-radius:50%; border:2px solid rgba(255,255,255,0.1); background:transparent; cursor:pointer; font-size:1.4rem; transition:all 0.3s; display:flex; align-items:center; justify-content:center; }
-        .emoji-btn.selected { border-color:#c9b897; background:rgba(201, 184, 151,0.2); transform:scale(1.15); }
-        .emoji-btn:hover { border-color:rgba(201, 184, 151,0.5); transform:scale(1.1); }
+        .emoji-btn.selected { border-color:#efb866; background:rgba(239,184,102,0.2); transform:scale(1.15); }
+        .emoji-btn:hover { border-color:rgba(239,184,102,0.5); transform:scale(1.1); }
         .pricing-card { position:absolute; inset:0; transition:all 0.6s cubic-bezier(0.23,1,0.32,1); border-radius:16px; overflow:hidden; cursor:pointer; }
         .container { position: relative; z-index: 2; max-width: 900px; margin: 0 auto; padding: 25px 15px; }
         .page-header { text-align: center; margin-bottom: 25px; }
         .page-header h1 { font-family: 'Bebas Neue', sans-serif; font-size: 2.2rem; color: var(--secondary-gold); letter-spacing: 3px; margin-bottom: 8px; }
-        .page-header p { color: rgba(245,245,245,0.7); font-size: 0.95rem; max-width: 600px; margin: 0 auto; line-height: 1.5; }
-        .registrant-info { background: var(--background-overlay); border: 1px solid rgba(201, 184, 151,0.3); border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; }
+        .page-header p { color: rgba(242,240,243,0.82); font-size: 0.95rem; max-width: 600px; margin: 0 auto; line-height: 1.5; }
+        .registrant-info { background: var(--background-overlay); border: 1px solid rgba(239,184,102,0.3); border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; }
         .registrant-info h3 { color: var(--secondary-gold); margin-bottom: 12px; font-size: 1rem; letter-spacing: 1px; }
         .info-row-display { display: flex; gap: 25px; flex-wrap: wrap; margin-bottom: 12px; }
-        .info-item { font-size: 0.95rem; color: rgba(245,245,245,0.8); }
+        .info-item { font-size: 0.95rem; color: rgba(242,240,243,0.8); }
         .info-item strong { color: var(--text-light); }
         .lookup-form { display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap; }
-        .lookup-form input { flex: 1; min-width: 200px; padding: 12px 16px; background: rgba(255,255,255,0.06); border: 1px solid rgba(201, 184, 151,0.3); border-radius: 8px; color: var(--text-light); font-family: 'Montserrat', sans-serif; font-size: 0.95rem; }
-        .lookup-form input::placeholder { color: rgba(245,245,245,0.4); }
+        .lookup-form input { flex: 1; min-width: 200px; padding: 12px 16px; background: rgba(255,255,255,0.06); border: 1px solid rgba(239,184,102,0.3); border-radius: 8px; color: var(--text-light); font-family: 'Montserrat', sans-serif; font-size: 0.95rem; }
+        .lookup-form input::placeholder { color: rgba(242,240,243,0.7); }
         .lookup-form input:focus { outline: none; border-color: var(--secondary-gold); }
         .lookup-btn { padding: 12px 24px; background: var(--secondary-gold); color: var(--primary-navy); border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.95rem; transition: all 0.3s; }
-        .lookup-btn:hover { background: #d9cbb0; }
+        .lookup-btn:hover { background: #f7d49b; }
         .lookup-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        .group-box { background: rgba(201, 184, 151,0.06); border: 1px solid rgba(201, 184, 151,0.25); border-radius: 10px; padding: 18px; margin-top: 15px; }
+        .group-box { background: rgba(239,184,102,0.06); border: 1px solid rgba(239,184,102,0.25); border-radius: 10px; padding: 18px; margin-top: 15px; }
         .group-box h4 { color: var(--secondary-gold); font-size: 0.9rem; margin-bottom: 10px; letter-spacing: 1px; }
         .member-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.9rem; }
         .member-row:last-child { border-bottom: none; }
         .member-name { color: var(--text-light); font-weight: 600; }
-        .member-detail { color: rgba(245,245,245,0.6); font-size: 0.82rem; }
+        .member-detail { color: rgba(242,240,243,0.76); font-size: 0.82rem; }
         .member-primary { color: var(--secondary-gold); font-size: 0.75rem; font-weight: 600; }
         .member-select { cursor:pointer; transition:all 0.2s; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.06); margin-bottom:6px; }
-        .member-select:hover { background:rgba(201, 184, 151,0.06); border-color:rgba(201, 184, 151,0.2); }
-        .member-select.selected { background:rgba(201, 184, 151,0.1); border-color:rgba(201, 184, 151,0.4); }
-        .member-select .ms-check { width:18px; height:18px; border-radius:4px; border:2px solid rgba(245,245,245,0.25); display:inline-flex; align-items:center; justify-content:center; margin-right:10px; flex-shrink:0; transition:all 0.2s; }
-        .member-select.selected .ms-check { background:var(--secondary-gold); border-color:var(--secondary-gold); color:#1c1c1e; }
+        .member-select:hover { background:rgba(239,184,102,0.06); border-color:rgba(239,184,102,0.2); }
+        .member-select.selected { background:rgba(239,184,102,0.1); border-color:rgba(239,184,102,0.4); }
+        .member-select .ms-check { width:18px; height:18px; border-radius:4px; border:2px solid rgba(242,240,243,0.25); display:inline-flex; align-items:center; justify-content:center; margin-right:10px; flex-shrink:0; transition:all 0.2s; }
+        .member-select.selected .ms-check { background:var(--secondary-gold); border-color:var(--secondary-gold); color:#2f2937; }
         .member-select .ms-pyc { font-family:'Bebas Neue',sans-serif; color:var(--secondary-gold); font-size:0.85rem; letter-spacing:0.5px; margin-left:auto; }
-        .member-select-hint { font-size:0.82rem; color:rgba(245,245,245,0.5); margin-bottom:12px; }
-        .member-select-confirm { padding:12px 24px; background:var(--secondary-gold); color:#1c1c1e; border:none; border-radius:8px; font-family:'Montserrat',sans-serif; font-weight:700; font-size:0.9rem; cursor:pointer; margin-top:12px; transition:all 0.3s; }
+        .member-select-hint { font-size:0.82rem; color:rgba(242,240,243,0.7); margin-bottom:12px; }
+        .member-select-confirm { padding:12px 24px; background:var(--secondary-gold); color:#2f2937; border:none; border-radius:8px; font-family:'Montserrat',sans-serif; font-weight:700; font-size:0.9rem; cursor:pointer; margin-top:12px; transition:all 0.3s; }
         .member-select-confirm:disabled { opacity:0.35; cursor:not-allowed; }
-        .spot-selector { background: rgba(201, 184, 151,0.08); border: 1px solid rgba(201, 184, 151,0.25); border-radius: 10px; padding: 18px 22px; margin-bottom: 25px; display: none; }
+        .spot-selector { background: rgba(239,184,102,0.08); border: 1px solid rgba(239,184,102,0.25); border-radius: 10px; padding: 18px 22px; margin-bottom: 25px; display: none; }
         .spot-selector h4 { color: var(--secondary-gold); font-size: 0.9rem; margin-bottom: 10px; }
-        .spot-selector p { color: rgba(245,245,245,0.7); font-size: 0.88rem; margin-bottom: 12px; line-height: 1.5; }
+        .spot-selector p { color: rgba(242,240,243,0.82); font-size: 0.88rem; margin-bottom: 12px; line-height: 1.5; }
         .spot-controls { display: flex; align-items: center; gap: 12px; }
-        .spot-controls button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(201, 184, 151,0.4); background: rgba(255,255,255,0.05); color: var(--secondary-gold); font-size: 1.2rem; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
-        .spot-controls button:hover { background: rgba(201, 184, 151,0.15); }
+        .spot-controls button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(239,184,102,0.4); background: rgba(255,255,255,0.05); color: var(--secondary-gold); font-size: 1.2rem; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+        .spot-controls button:hover { background: rgba(239,184,102,0.15); }
         .spot-controls .spot-count { font-size: 1.5rem; font-weight: 800; color: var(--text-light); min-width: 40px; text-align: center; }
-        .spot-total { font-size: 0.92rem; color: rgba(245,245,245,0.7); margin-top: 10px; }
+        .spot-total { font-size: 0.92rem; color: rgba(242,240,243,0.82); margin-top: 10px; }
         .spot-total strong { color: var(--secondary-gold); font-size: 1.05rem; }
         .accomm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 20px; }
         .accomm-grid .accomm-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
-        .accomm-card { background: var(--background-overlay); border: 2px solid rgba(201, 184, 151,0.2); border-radius: 14px; padding: 20px; transition: all 0.3s; position: relative; overflow: hidden; }
+        .accomm-card { background: var(--background-overlay); border: 2px solid rgba(239,184,102,0.2); border-radius: 14px; padding: 20px; transition: all 0.3s; position: relative; overflow: hidden; }
         .accomm-card:hover { border-color: var(--secondary-gold); transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
         .accomm-card.full { opacity: 0.85; }
         .accomm-card.full-hidden::after { content: 'NOT AVAILABLE'; position: absolute; top: 20px; right: -35px; background: #e74c3c; color: white; padding: 5px 40px; font-size: 12px; font-weight: 700; letter-spacing: 1px; transform: rotate(45deg); z-index: 5; }
         .accomm-card .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
         .accomm-card h3 { font-family: 'Bebas Neue', sans-serif; font-size: 1.35rem; color: var(--secondary-gold); letter-spacing: 1px; }
-        .accomm-card .price { font-size: 1.15rem; font-weight: 800; color: var(--text-light); background: rgba(201, 184, 151,0.15); padding: 5px 10px; border-radius: 8px; }
-        .accomm-card .price small { font-size: 0.7rem; font-weight: 400; color: rgba(245,245,245,0.6); }
-        .accomm-card .description { color: rgba(245,245,245,0.7); font-size: 0.85rem; line-height: 1.5; margin-bottom: 10px; }
+        .accomm-card .price { font-size: 1.15rem; font-weight: 800; color: var(--text-light); background: rgba(239,184,102,0.15); padding: 5px 10px; border-radius: 8px; }
+        .accomm-card .price small { font-size: 0.7rem; font-weight: 400; color: rgba(242,240,243,0.76); }
+        .accomm-card .description { color: rgba(242,240,243,0.82); font-size: 0.85rem; line-height: 1.5; margin-bottom: 10px; }
         .accomm-card .details { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-        .accomm-card .detail-tag { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 6px; font-size: 0.78rem; color: rgba(245,245,245,0.8); }
+        .accomm-card .detail-tag { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 6px; font-size: 0.78rem; color: rgba(242,240,243,0.8); }
         .accomm-card .availability-bar { margin-bottom: 10px; }
-        .accomm-card .bar-label { display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 6px; color: rgba(245,245,245,0.7); }
+        .accomm-card .bar-label { display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 6px; color: rgba(242,240,243,0.82); }
         .bar-track { height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
         .bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
         .bar-fill.low { background: #27ae60; } .bar-fill.medium { background: #f39c12; } .bar-fill.high { background: #e74c3c; }
         .reserve-btn { width: 100%; padding: 12px; background: var(--secondary-gold); color: var(--primary-navy); border: none; border-radius: 10px; font-family: 'Montserrat', sans-serif; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.3s; text-transform: uppercase; letter-spacing: 1px; }
-        .reserve-btn:hover { background: #d9cbb0; transform: translateY(-2px); }
+        .reserve-btn:hover { background: #f7d49b; transform: translateY(-2px); }
         .reserve-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
         .waitlist-btn { width: 100%; padding: 14px; background: transparent; color: var(--secondary-gold); border: 2px solid var(--secondary-gold); border-radius: 10px; font-family: 'Montserrat', sans-serif; font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: all 0.3s; text-transform: uppercase; letter-spacing: 1px; margin-top: 8px; }
-        .waitlist-btn:hover { background: rgba(201, 184, 151,0.1); }
+        .waitlist-btn:hover { background: rgba(239,184,102,0.1); }
         .waitlist-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .full-badge { display: inline-block; background: rgba(231,76,60,0.15); border: 1px solid rgba(231,76,60,0.3); color: #e74c3c; padding: 4px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600; }
-        .note-box { background: rgba(201, 184, 151,0.08); border: 1px solid rgba(201, 184, 151,0.25); border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; font-size: 0.85rem; color: rgba(245,245,245,0.75); line-height: 1.7; }
+        .full-badge { display: inline-block; background: rgba(231,76,60,0.15); border: 1px solid rgba(231,76,60,0.3); color: #ffa89c; padding: 4px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600; }
+        .note-box { background: rgba(239,184,102,0.08); border: 1px solid rgba(239,184,102,0.25); border-radius: 10px; padding: 14px 16px; margin-bottom: 20px; font-size: 0.85rem; color: rgba(242,240,243,0.82); line-height: 1.7; }
         .note-box strong { color: var(--secondary-gold); }
         .alert { padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; font-size: 0.95rem; }
-        .alert-error { background: rgba(231,76,60,0.15); border: 1px solid rgba(231,76,60,0.4); color: #e74c3c; }
-        .alert-success { background: rgba(39,174,96,0.15); border: 1px solid rgba(39,174,96,0.4); color: #27ae60; }
+        .alert-error { background: rgba(231,76,60,0.15); border: 1px solid rgba(231,76,60,0.4); color: #ffa89c; }
+        .alert-success { background: rgba(39,174,96,0.15); border: 1px solid rgba(39,174,96,0.4); color: #7fe0a5; }
         .back-link { display: inline-block; color: var(--secondary-gold); text-decoration: none; margin-bottom: 20px; font-size: 0.95rem; }
         .back-link:hover { opacity: 0.8; }
-        .loading { text-align: center; padding: 60px 20px; color: rgba(245,245,245,0.4); }
+        .loading { text-align: center; padding: 60px 20px; color: rgba(242,240,243,0.7); }
         /* Cart */
-        .cart-section { background: var(--background-overlay); border: 2px solid rgba(201, 184, 151,0.3); border-radius: 14px; padding: 25px; margin: 25px 0; display: none; }
+        .cart-section { background: var(--background-overlay); border: 2px solid rgba(239,184,102,0.3); border-radius: 14px; padding: 25px; margin: 25px 0; display: none; }
         .cart-section.has-items { display: block; }
         .cart-title { font-family: 'Bebas Neue', sans-serif; font-size: 1.6rem; color: var(--secondary-gold); letter-spacing: 2px; margin-bottom: 15px; }
         .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
         .cart-item:last-child { border-bottom: none; }
         .cart-item-name { color: var(--text-light); font-weight: 600; font-size: 0.95rem; }
-        .cart-item-detail { color: rgba(245,245,245,0.5); font-size: 0.82rem; }
+        .cart-item-detail { color: rgba(242,240,243,0.7); font-size: 0.82rem; }
         .cart-item-price { color: var(--secondary-gold); font-weight: 700; font-size: 1rem; }
-        .cart-item-remove { background: none; border: none; color: #e74c3c; cursor: pointer; font-size: 0.82rem; padding: 4px 8px; }
-        .cart-total { display: flex; justify-content: space-between; align-items: center; padding-top: 15px; margin-top: 10px; border-top: 2px solid rgba(201, 184, 151,0.3); }
+        .cart-item-remove { background: none; border: none; color: #ffa89c; cursor: pointer; font-size: 0.82rem; padding: 4px 8px; }
+        .cart-total { display: flex; justify-content: space-between; align-items: center; padding-top: 15px; margin-top: 10px; border-top: 2px solid rgba(239,184,102,0.3); }
         .cart-total-label { font-weight: 700; font-size: 1.05rem; }
         .cart-total-amount { color: var(--secondary-gold); font-weight: 800; font-size: 1.3rem; }
         .checkout-btn { display: none; }
-        .checkout-btn:hover { background: #d9cbb0; transform: translateY(-2px); }
+        .checkout-btn:hover { background: #f7d49b; transform: translateY(-2px); }
         .checkout-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
         /* Slide Button */
         .slide-btn-wrapper { width: 100%; margin-top: 18px; }
-        .slide-btn-track { position: relative; height: 58px; background: rgba(255,255,255,0.04); border: 1px solid rgba(201, 184, 151,0.3); border-radius: 50px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-        .slide-btn-track.completed { border-color: rgba(201, 184, 151,0.5); }
-        .slide-btn-fill { position: absolute; top: 0; left: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(201, 184, 151,0.15), rgba(201, 184, 151,0.25)); border-radius: 50px; transition: none; }
+        .slide-btn-track { position: relative; height: 58px; background: rgba(255,255,255,0.04); border: 1px solid rgba(239,184,102,0.3); border-radius: 50px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+        .slide-btn-track.completed { border-color: rgba(239,184,102,0.5); }
+        .slide-btn-fill { position: absolute; top: 0; left: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(239,184,102,0.15), rgba(239,184,102,0.25)); border-radius: 50px; transition: none; }
         .slide-btn-track.resetting .slide-btn-fill { transition: width 0.3s ease; }
-        .slide-btn-track.completed .slide-btn-fill { background: linear-gradient(90deg, rgba(201, 184, 151,0.15), rgba(201, 184, 151,0.35)); width: 100% !important; }
-        .slide-btn-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Montserrat', sans-serif; font-size: 0.9rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: rgba(201, 184, 151,0.5); white-space: nowrap; pointer-events: none; transition: opacity 0.2s; }
+        .slide-btn-track.completed .slide-btn-fill { background: linear-gradient(90deg, rgba(239,184,102,0.15), rgba(239,184,102,0.35)); width: 100% !important; }
+        .slide-btn-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Montserrat', sans-serif; font-size: 0.9rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: rgba(239,184,102,0.5); white-space: nowrap; pointer-events: none; transition: opacity 0.2s; }
         .slide-btn-track.completed .slide-btn-label { top: 35%; }
-        .slide-btn-handle { position: absolute; top: 4px; left: 4px; width: 50px; height: 50px; background: linear-gradient(135deg, #c9b897, #b5a27f); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: grab; z-index: 2; transition: none; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+        .slide-btn-handle { position: absolute; top: 4px; left: 4px; width: 50px; height: 50px; background: linear-gradient(135deg, #efb866, #e0a04a); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: grab; z-index: 2; transition: none; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
         .slide-btn-handle:active { cursor: grabbing; }
         .slide-btn-track.resetting .slide-btn-handle { transition: left 0.3s ease; }
-        .slide-btn-handle svg { width: 22px; height: 22px; fill: none; stroke: #1c1c1e; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+        .slide-btn-handle svg { width: 22px; height: 22px; fill: none; stroke: #2f2937; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
         .slide-btn-track.completed .slide-btn-handle { left: calc(100% - 54px) !important; transition: left 0.3s; }
         .slide-btn-track.completed .slide-btn-handle svg { display: none; }
         .slide-btn-loading { display: none; width: 30px; height: 30px; position: relative; }
         .slide-btn-loading .orbit { position: absolute; border: 2px solid transparent; border-radius: 50%; }
-        .slide-btn-loading .orbit-1 { inset: 0; border-top-color: #1c1c1e; animation: spin 1s linear infinite; }
-        .slide-btn-loading .orbit-2 { inset: 4px; border-top-color: #1c1c1e; animation: spin-reverse 1.5s linear infinite; }
-        .slide-btn-loading .orbit-3 { inset: 8px; border-top-color: #1c1c1e; animation: spin 0.8s linear infinite; }
+        .slide-btn-loading .orbit-1 { inset: 0; border-top-color: #2f2937; animation: spin 1s linear infinite; }
+        .slide-btn-loading .orbit-2 { inset: 4px; border-top-color: #2f2937; animation: spin-reverse 1.5s linear infinite; }
+        .slide-btn-loading .orbit-3 { inset: 8px; border-top-color: #2f2937; animation: spin 0.8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
         @keyframes spin-reverse { to { transform: rotate(-360deg); } }
         .slide-btn-track.completed .slide-btn-loading { display: block; }
@@ -158,12 +158,12 @@
         .slide-btn-track.completed .slide-btn-dots { display: block; }
         @media (max-width: 480px) { .slide-btn-track { height: 52px; } .slide-btn-handle { width: 44px; height: 44px; } .slide-btn-label { font-size: 0.8rem; } }
         .card-spot-controls { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-        .card-spot-controls button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(201, 184, 151,0.4); background: rgba(255,255,255,0.05); color: var(--secondary-gold); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
-        .card-spot-controls button:hover { background: rgba(201, 184, 151,0.15); }
+        .card-spot-controls button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(239,184,102,0.4); background: rgba(255,255,255,0.05); color: var(--secondary-gold); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .card-spot-controls button:hover { background: rgba(239,184,102,0.15); }
         .card-spot-controls button:disabled { opacity: 0.3; cursor: not-allowed; }
         .card-spot-controls .card-spot-count { font-size: 1.1rem; font-weight: 700; color: var(--text-light); min-width: 28px; text-align: center; }
-        .card-spot-controls span.spot-label { font-size: 0.82rem; color: rgba(245,245,245,0.5); }
-        .gender-limit-note { font-size: 0.78rem; color: rgba(201, 184, 151,0.7); margin-top: 6px; }
+        .card-spot-controls span.spot-label { font-size: 0.82rem; color: rgba(242,240,243,0.7); }
+        .gender-limit-note { font-size: 0.78rem; color: rgba(239,184,102,0.7); margin-top: 6px; }
         @media (max-width: 600px) { 
             .container { padding: 15px 12px; } 
             .page-header h1 { font-size: 1.8rem; } 
@@ -188,48 +188,48 @@
 
         /* Progress Stepper */
         .pyc-progress { max-width:700px; margin:0 auto 25px; padding:15px 10px 5px; }
-        .pyc-progress-title { text-align:center; font-size:0.7rem; text-transform:uppercase; letter-spacing:2px; color:rgba(245,245,245,0.3); margin-bottom:14px; font-weight:600; }
+        .pyc-progress-title { text-align:center; font-size:0.7rem; text-transform:uppercase; letter-spacing:2px; color:rgba(242,240,243,0.7); margin-bottom:14px; font-weight:600; }
         .pyc-steps { display:flex; align-items:flex-start; justify-content:space-between; position:relative; }
         .pyc-steps::before { content:''; position:absolute; top:16px; left:0; right:0; height:3px; background:rgba(255,255,255,0.06); border-radius:2px; }
-        .pyc-line { position:absolute; top:16px; left:0; height:3px; z-index:1; background:linear-gradient(90deg,#c9b897,#d9cbb0); border-radius:2px; }
+        .pyc-line { position:absolute; top:16px; left:0; height:3px; z-index:1; background:linear-gradient(90deg,#efb866,#f7d49b); border-radius:2px; }
         .pyc-s { display:flex; flex-direction:column; align-items:center; flex:1; position:relative; z-index:3; }
-        .pyc-dot { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; border:3px solid rgba(255,255,255,0.08); background:#1c1c1e; color:rgba(245,245,245,0.25); transition:all 0.3s; }
-        .pyc-s.done .pyc-dot { background:#c9b897; color:#1c1c1e; border-color:#c9b897; }
-        .pyc-s.now .pyc-dot { background:rgba(201, 184, 151,0.12); color:#c9b897; border-color:#c9b897; box-shadow:0 0 15px rgba(201, 184, 151,0.3); animation:pyc-glow 2s infinite; }
-        .pyc-lbl { margin-top:7px; font-size:0.62rem; color:rgba(245,245,245,0.2); text-align:center; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; line-height:1.3; max-width:70px; }
-        .pyc-s.done .pyc-lbl { color:rgba(201, 184, 151,0.65); }
-        .pyc-s.now .pyc-lbl { color:#f5f5f5; }
-        .pyc-hint { text-align:center; margin-top:10px; font-size:0.78rem; color:rgba(201, 184, 151,0.55); font-style:italic; }
-        @keyframes pyc-glow { 0%,100%{box-shadow:0 0 10px rgba(201, 184, 151,0.2);} 50%{box-shadow:0 0 20px rgba(201, 184, 151,0.45);} }
+        .pyc-dot { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; border:3px solid rgba(255,255,255,0.08); background:#2f2937; color:rgba(242,240,243,0.7); transition:all 0.3s; }
+        .pyc-s.done .pyc-dot { background:#efb866; color:#2f2937; border-color:#efb866; }
+        .pyc-s.now .pyc-dot { background:rgba(239,184,102,0.12); color:#efb866; border-color:#efb866; box-shadow:0 0 15px rgba(239,184,102,0.3); animation:pyc-glow 2s infinite; }
+        .pyc-lbl { margin-top:7px; font-size:0.62rem; color:rgba(242,240,243,0.7); text-align:center; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; line-height:1.3; max-width:70px; }
+        .pyc-s.done .pyc-lbl { color:rgba(239,184,102,0.65); }
+        .pyc-s.now .pyc-lbl { color:#f2f0f3; }
+        .pyc-hint { text-align:center; margin-top:10px; font-size:0.78rem; color:rgba(239,184,102,0.55); font-style:italic; }
+        @keyframes pyc-glow { 0%,100%{box-shadow:0 0 10px rgba(239,184,102,0.2);} 50%{box-shadow:0 0 20px rgba(239,184,102,0.45);} }
         @media(max-width:480px) { .pyc-dot{width:26px;height:26px;font-size:0.65rem;border-width:2px;} .pyc-lbl{font-size:0.55rem;max-width:55px;} .pyc-steps::before{left:0;right:0;} .pyc-line{left:0;} }
         /* Shimmer button animation — matches landing page */
         @keyframes shimmer-sweep { 0% { left: -100%; } 50% { left: 100%; } 100% { left: 100%; } }
         .shimmer-btn { position:relative; overflow:hidden; }
         .shimmer-btn::before { content:''; position:absolute; top:-50%; left:-100%; width:60%; height:200%; background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,0.0) 40%,rgba(255,255,255,0.4) 50%,rgba(255,255,255,0.0) 60%,transparent 80%); animation:shimmer-sweep 3s ease-in-out infinite; z-index:1; pointer-events:none; }
         /* Terms Box (inline, before checkout) */
-        .terms-box { background:rgba(255,255,255,0.03); border:1px solid rgba(201, 184, 151,0.2); border-radius:10px; margin:18px 0 12px; overflow:hidden; }
-        .terms-box-header { padding:12px 16px; border-bottom:1px solid rgba(201, 184, 151,0.1); }
+        .terms-box { background:rgba(255,255,255,0.03); border:1px solid rgba(239,184,102,0.2); border-radius:10px; margin:18px 0 12px; overflow:hidden; }
+        .terms-box-header { padding:12px 16px; border-bottom:1px solid rgba(239,184,102,0.1); }
         .terms-box-header h3 { font-family:'Bebas Neue',sans-serif; color:var(--secondary-gold); font-size:1.1rem; letter-spacing:1px; }
-        .terms-box-body { max-height:180px; overflow-y:auto; padding:14px 16px; font-size:0.82rem; color:rgba(245,245,245,0.7); line-height:1.7; }
+        .terms-box-body { max-height:180px; overflow-y:auto; padding:14px 16px; font-size:0.82rem; color:rgba(242,240,243,0.82); line-height:1.7; }
         .terms-box-body strong { color:var(--secondary-gold); font-size:0.84rem; }
         .terms-box-body p { margin-bottom:8px; }
-        .terms-scroll-hint { text-align:center; padding:6px; color:rgba(201, 184, 151,0.5); font-size:0.72rem; font-weight:600; letter-spacing:1px; animation:pulseHint 2s infinite; }
+        .terms-scroll-hint { text-align:center; padding:6px; color:rgba(239,184,102,0.5); font-size:0.72rem; font-weight:600; letter-spacing:1px; animation:pulseHint 2s infinite; }
         @keyframes pulseHint { 0%,100%{opacity:0.5} 50%{opacity:1} }
         .terms-checkbox { display:flex; align-items:flex-start; gap:10px; margin:10px 0 0; padding:0 16px 14px; }
         .terms-checkbox input[type="checkbox"] { width:18px; height:18px; margin-top:2px; accent-color:var(--secondary-gold); cursor:pointer; flex-shrink:0; }
-        .terms-checkbox label { font-size:0.84rem; color:rgba(245,245,245,0.7); cursor:pointer; line-height:1.5; }
+        .terms-checkbox label { font-size:0.84rem; color:rgba(242,240,243,0.82); cursor:pointer; line-height:1.5; }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="stars" id="stars"></div>
 
     <!-- Accommodation-closed overlay (hidden by default; shown when /server-time reports accommodationClosed) -->
-    <div id="accomClosedOverlay" style="display:none;position:fixed;inset:0;z-index:9000;background:linear-gradient(135deg,#000000 0%,#1c1c1e 50%,#2c2c2e 100%);overflow-y:auto;padding:40px 20px;">
-        <div style="max-width:520px;margin:40px auto 0;background:var(--background-overlay);border:2px solid rgba(201, 184, 151,0.3);border-radius:20px;padding:40px 30px;text-align:center;">
+    <div id="accomClosedOverlay" style="display:none;position:fixed;inset:0;z-index:9000;background:linear-gradient(135deg,#4c4555 0%,#2f2937 50%,#3d3646 100%);overflow-y:auto;padding:40px 20px;">
+        <div style="max-width:520px;margin:40px auto 0;background:var(--background-overlay);border:2px solid rgba(239,184,102,0.3);border-radius:20px;padding:40px 30px;text-align:center;">
             <h1 style="font-family:'Bebas Neue',sans-serif;font-size:2.2rem;color:var(--secondary-gold);letter-spacing:3px;margin-bottom:10px;">SEE YOU AT PYC 2027!</h1>
-            <p style="font-size:1.1rem;color:rgba(245,245,245,0.85);margin-bottom:8px;">Accommodation reservations are closed.</p>
-            <p style="color:rgba(245,245,245,0.65);margin:14px 0 26px 0;line-height:1.7;">
+            <p style="font-size:1.1rem;color:rgba(242,240,243,0.85);margin-bottom:8px;">Accommodation reservations are closed.</p>
+            <p style="color:rgba(242,240,243,0.82);margin:14px 0 26px 0;line-height:1.7;">
                 Reservations ended on <strong>May 22, 2026 (Philippine Time)</strong>.<br>
                 <em>June 2-6 &middot; Davao, Mindanao &middot; Venue to be announced</em>
             </p>
@@ -267,11 +267,11 @@
                     <div id="groupMembersList"></div>
                     <button class="member-select-confirm" id="confirmMembersBtn" disabled onclick="confirmMemberSelection()">Continue with Selected Members</button>
                 </div>
-                <button onclick="resetIdentity()" style="margin-top:12px; padding:8px 16px; background:transparent; border:1px solid rgba(201, 184, 151,0.3); border-radius:6px; color:rgba(245,245,245,0.6); cursor:pointer; font-size:0.82rem;">Change Email</button>
+                <button onclick="resetIdentity()" style="margin-top:12px; padding:8px 16px; background:transparent; border:1px solid rgba(239,184,102,0.3); border-radius:6px; color:rgba(242,240,243,0.76); cursor:pointer; font-size:0.82rem;">Change Email</button>
             </div>
             <div id="lookupSection">
-                <p style="color:rgba(245,245,245,0.6); font-size:0.9rem; margin-bottom:4px;">Enter your registration email and PYC confirmation number to look up your registration.</p>
-                <p style="color:rgba(245,245,245,0.4); font-size:0.8rem; margin-bottom:10px;">If you registered as a group or family, enter the primary registrant's email and any member's PYC number. You'll be able to select and reserve accommodations for everyone in your group.</p>
+                <p style="color:rgba(242,240,243,0.76); font-size:0.9rem; margin-bottom:4px;">Enter your registration email and PYC confirmation number to look up your registration.</p>
+                <p style="color:rgba(242,240,243,0.7); font-size:0.8rem; margin-bottom:10px;">If you registered as a group or family, enter the primary registrant's email and any member's PYC number. You'll be able to select and reserve accommodations for everyone in your group.</p>
                 <div class="lookup-form">
                     <input type="text" id="lookupName" placeholder="Your full name" style="min-width:150px;">
                     <input type="email" id="lookupEmail" placeholder="Your registration email" onkeydown="if(event.key==='Enter') lookupRegistration()">
@@ -284,18 +284,18 @@
         <!-- Tenting card - always visible -->
         <div id="tentingCardStandalone" style="margin-bottom:20px;">
             <div class="accomm-grid" style="display:grid;grid-template-columns:1fr;">
-                <div style="background:var(--background-overlay);border:2px solid rgba(201, 184, 151,0.3);border-radius:14px;padding:22px 24px;">
+                <div style="background:var(--background-overlay);border:2px solid rgba(239,184,102,0.3);border-radius:14px;padding:22px 24px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                         <h3 style="font-family:'Bebas Neue',sans-serif;color:var(--text-light);font-size:1.15rem;letter-spacing:1px;">Camping / Tenting</h3>
-                        <div style="background:rgba(201, 184, 151,0.15);color:var(--secondary-gold);padding:4px 14px;border-radius:20px;font-weight:700;font-size:0.85rem;">&#8369;150/person</div>
+                        <div style="background:rgba(239,184,102,0.15);color:var(--secondary-gold);padding:4px 14px;border-radius:20px;font-weight:700;font-size:0.85rem;">&#8369;150/person</div>
                     </div>
-                    <p style="color:rgba(245,245,245,0.55);font-size:0.88rem;margin-bottom:12px;line-height:1.5;">Bring your own tent. Each tenting space is 2m&times;2m under a shared canopy. 2-4 people per tent.</p>
+                    <p style="color:rgba(242,240,243,0.76);font-size:0.88rem;margin-bottom:12px;line-height:1.5;">Bring your own tent. Each tenting space is 2m&times;2m under a shared canopy. 2-4 people per tent.</p>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-                        <span style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:4px 12px;font-size:0.75rem;color:rgba(245,245,245,0.5);">Any gender</span>
-                        <span style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:4px 12px;font-size:0.75rem;color:rgba(245,245,245,0.5);">Bring your own tent</span>
-                        <span style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:4px 12px;font-size:0.75rem;color:rgba(245,245,245,0.5);">10 canopies available</span>
+                        <span style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:4px 12px;font-size:0.75rem;color:rgba(242,240,243,0.7);">Any gender</span>
+                        <span style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:4px 12px;font-size:0.75rem;color:rgba(242,240,243,0.7);">Bring your own tent</span>
+                        <span style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:4px 12px;font-size:0.75rem;color:rgba(242,240,243,0.7);">10 canopies available</span>
                     </div>
-                    <a href="/tenting" style="display:block;text-align:center;padding:12px 24px;background:rgba(201, 184, 151,0.15);color:var(--secondary-gold);border:1px solid rgba(201, 184, 151,0.3);border-radius:10px;font-weight:700;font-size:0.9rem;text-decoration:none;transition:all 0.3s;">Reserve Tenting Space</a>
+                    <a href="/tenting" style="display:block;text-align:center;padding:12px 24px;background:rgba(239,184,102,0.15);color:var(--secondary-gold);border:1px solid rgba(239,184,102,0.3);border-radius:10px;font-weight:700;font-size:0.9rem;text-decoration:none;transition:all 0.3s;">Reserve Tenting Space</a>
                 </div>
             </div>
         </div>
@@ -311,41 +311,41 @@
             <!-- Roommate Request Section -->
             <div id="roommateSection" style="margin:18px 0 12px;display:none;">
                 <!-- Notification: someone requested you -->
-                <div id="roommateNotice" style="display:none;background:rgba(201, 184, 151,0.1);border:1px solid rgba(201, 184, 151,0.3);border-radius:10px;padding:16px;margin-bottom:14px;">
+                <div id="roommateNotice" style="display:none;background:rgba(239,184,102,0.1);border:1px solid rgba(239,184,102,0.3);border-radius:10px;padding:16px;margin-bottom:14px;">
                     <div style="font-weight:700;color:var(--secondary-gold);font-size:0.95rem;margin-bottom:6px;">Roommate Request</div>
-                    <p id="roommateNoticeText" style="color:rgba(245,245,245,0.8);font-size:0.88rem;line-height:1.6;"></p>
+                    <p id="roommateNoticeText" style="color:rgba(242,240,243,0.8);font-size:0.88rem;line-height:1.6;"></p>
                 </div>
 
                 <!-- Own request display -->
-                <div id="ownRequestDisplay" style="display:none;background:rgba(201, 184, 151,0.08);border:1px solid rgba(201, 184, 151,0.2);border-radius:10px;padding:16px;margin-bottom:14px;">
+                <div id="ownRequestDisplay" style="display:none;background:rgba(239,184,102,0.08);border:1px solid rgba(239,184,102,0.2);border-radius:10px;padding:16px;margin-bottom:14px;">
                     <div style="font-weight:700;color:var(--secondary-gold);font-size:0.95rem;margin-bottom:6px;">Your Roommate Request</div>
                     <div id="ownRequestMembers"></div>
                 </div>
 
                 <!-- Group auto-roommate notice -->
-                <div id="groupRoommateNotice" style="display:none;background:rgba(201, 184, 151,0.08);border:1px solid rgba(201, 184, 151,0.2);border-radius:10px;padding:16px;margin-bottom:14px;">
+                <div id="groupRoommateNotice" style="display:none;background:rgba(239,184,102,0.08);border:1px solid rgba(239,184,102,0.2);border-radius:10px;padding:16px;margin-bottom:14px;">
                     <div style="font-weight:700;color:var(--secondary-gold);font-size:0.95rem;margin-bottom:6px;">Group Roommate Assignment</div>
-                    <p style="color:rgba(245,245,245,0.8);font-size:0.88rem;line-height:1.6;">Since you are reserving as a group, your members of the same gender will automatically be assigned as roommates when you proceed to payment. No need to submit a separate roommate request.</p>
+                    <p style="color:rgba(242,240,243,0.8);font-size:0.88rem;line-height:1.6;">Since you are reserving as a group, your members of the same gender will automatically be assigned as roommates when you proceed to payment. No need to submit a separate roommate request.</p>
                     <div id="groupRoommatePreview" style="margin-top:10px;"></div>
-                    <p style="color:rgba(245,245,245,0.4);font-size:0.78rem;margin-top:10px;">You can still add people outside your group using the form below. Roommate assignments are not guaranteed and subject to availability.</p>
+                    <p style="color:rgba(242,240,243,0.7);font-size:0.78rem;margin-top:10px;">You can still add people outside your group using the form below. Roommate assignments are not guaranteed and subject to availability.</p>
                 </div>
 
                 <!-- Request form (hidden if already requested or been requested) -->
                 <div id="roommateForm" style="display:none;">
-                    <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(201, 184, 151,0.2);border-radius:10px;padding:16px;">
+                    <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(239,184,102,0.2);border-radius:10px;padding:16px;">
                         <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;">
                             <input type="checkbox" id="wantRoommate" onchange="toggleRoommateForm()" style="width:18px;height:18px;margin-top:2px;accent-color:var(--secondary-gold);cursor:pointer;flex-shrink:0;">
-                            <label for="wantRoommate" style="font-size:0.9rem;color:rgba(245,245,245,0.8);cursor:pointer;line-height:1.5;">I'd like to request specific roommates</label>
+                            <label for="wantRoommate" style="font-size:0.9rem;color:rgba(242,240,243,0.8);cursor:pointer;line-height:1.5;">I'd like to request specific roommates</label>
                         </div>
                         <div id="roommateInputArea" style="display:none;">
-                            <p style="color:rgba(245,245,245,0.5);font-size:0.82rem;margin-bottom:10px;line-height:1.6;">Add up to 3 people you'd like to room with. They must be registered for PYC 2027 and be the same gender as you. Roommate requests are not guaranteed.</p>
-                            <p style="color:rgba(201, 184, 151,0.7);font-size:0.78rem;margin-bottom:10px;line-height:1.5;font-style:italic;">Note: If a delegate didn't specify their gender during registration, you can still add them &mdash; but please only add males to male groups and females to female groups, since dorms are gender-separated.</p>
+                            <p style="color:rgba(242,240,243,0.7);font-size:0.82rem;margin-bottom:10px;line-height:1.6;">Add up to 3 people you'd like to room with. They must be registered for PYC 2027 and be the same gender as you. Roommate requests are not guaranteed.</p>
+                            <p style="color:rgba(239,184,102,0.7);font-size:0.78rem;margin-bottom:10px;line-height:1.5;font-style:italic;">Note: If a delegate didn't specify their gender during registration, you can still add them &mdash; but please only add males to male groups and females to female groups, since dorms are gender-separated.</p>
                             <div id="roommateList"></div>
                             <div id="roommateAddBox" style="margin-top:10px;">
-                                <p style="color:rgba(245,245,245,0.5);font-size:0.82rem;margin-bottom:6px;">Enter their full name and PYC number:</p>
+                                <p style="color:rgba(242,240,243,0.7);font-size:0.82rem;margin-bottom:6px;">Enter their full name and PYC number:</p>
                                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                                    <input type="text" id="rmName" placeholder="Full name" style="flex:1;min-width:130px;padding:10px 14px;background:rgba(255,255,255,0.05);border:1px solid rgba(201, 184, 151,0.3);border-radius:8px;color:var(--text-light);font-family:'Montserrat',sans-serif;font-size:0.88rem;">
-                                    <input type="text" id="rmPYC" placeholder="PYC-XXXX" style="width:120px;padding:10px 14px;background:rgba(255,255,255,0.05);border:1px solid rgba(201, 184, 151,0.3);border-radius:8px;color:var(--text-light);font-family:'Montserrat',sans-serif;font-size:0.88rem;text-transform:uppercase;" onkeydown="if(event.key==='Enter')lookupRoommate()">
+                                    <input type="text" id="rmName" placeholder="Full name" style="flex:1;min-width:130px;padding:10px 14px;background:rgba(255,255,255,0.05);border:1px solid rgba(239,184,102,0.3);border-radius:8px;color:var(--text-light);font-family:'Montserrat',sans-serif;font-size:0.88rem;">
+                                    <input type="text" id="rmPYC" placeholder="PYC-XXXX" style="width:120px;padding:10px 14px;background:rgba(255,255,255,0.05);border:1px solid rgba(239,184,102,0.3);border-radius:8px;color:var(--text-light);font-family:'Montserrat',sans-serif;font-size:0.88rem;text-transform:uppercase;" onkeydown="if(event.key==='Enter')lookupRoommate()">
                                     <button onclick="lookupRoommate()" style="padding:10px 18px;background:var(--secondary-gold);color:var(--primary-navy);border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:0.85rem;white-space:nowrap;">Add</button>
                                 </div>
                                 <div id="rmResult" style="margin-top:8px;font-size:0.85rem;"></div>
@@ -354,9 +354,9 @@
                         </div>
 
                         <!-- FAQ -->
-                        <div id="roommateFAQ" style="display:none;margin-top:14px;border-top:1px solid rgba(201, 184, 151,0.1);padding-top:14px;">
+                        <div id="roommateFAQ" style="display:none;margin-top:14px;border-top:1px solid rgba(239,184,102,0.1);padding-top:14px;">
                             <p style="color:var(--secondary-gold);font-size:0.85rem;font-weight:700;margin-bottom:8px;cursor:pointer;" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none';">How does the roommate request work? ▾</p>
-                            <div style="display:none;color:rgba(245,245,245,0.6);font-size:0.8rem;line-height:1.7;">
+                            <div style="display:none;color:rgba(242,240,243,0.76);font-size:0.8rem;line-height:1.7;">
                                 <p style="margin-bottom:6px;">1. You can request up to 3 people to room with (max 4 per room including yourself).</p>
                                 <p style="margin-bottom:6px;">2. All roommates must be the same gender (boys with boys, girls with girls).</p>
                                 <p style="margin-bottom:6px;">3. The people you request must already be registered for PYC 2027.</p>
@@ -389,7 +389,7 @@
                 <div class="slide-btn-track" data-slide-btn="checkoutBtn" style="display:none;">
                     <div class="slide-btn-fill"></div>
                     <span class="slide-btn-label">Slide to Continue →</span>
-                    <div class="slide-btn-dots"><svg width="40" height="24" viewBox="0 0 24 24"><circle cx="4" cy="12" r="2" fill="#c9b897"><animate id="ac1" begin="0;ac3.end+0.25s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle><circle cx="12" cy="12" r="2" fill="#c9b897"><animate begin="ac1.begin+0.1s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle><circle cx="20" cy="12" r="2" fill="#c9b897"><animate id="ac3" begin="ac1.begin+0.2s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle></svg></div>
+                    <div class="slide-btn-dots"><svg width="40" height="24" viewBox="0 0 24 24"><circle cx="4" cy="12" r="2" fill="#efb866"><animate id="ac1" begin="0;ac3.end+0.25s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle><circle cx="12" cy="12" r="2" fill="#efb866"><animate begin="ac1.begin+0.1s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle><circle cx="20" cy="12" r="2" fill="#efb866"><animate id="ac3" begin="ac1.begin+0.2s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle></svg></div>
                     <div class="slide-btn-handle">
                         <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                         <div class="slide-btn-loading"><div class="orbit orbit-1"></div><div class="orbit orbit-2"></div><div class="orbit orbit-3"></div></div>
@@ -398,9 +398,9 @@
             </div>
         </div>
 
-        <div id="mindanaoNote" class="note-box" style="display:none;background:rgba(231,76,60,0.08);border-color:rgba(231,76,60,0.25);"><strong style="color:#e74c3c;">Mindanao Delegates:</strong> Dorm reservations for Mindanao delegates open in <span id="mindanaoCountdownInline" style="color:#c9b897;font-weight:700;">soon</span>. Until then, you may reserve tenting accommodations.</div>
+        <div id="mindanaoNote" class="note-box" style="display:none;background:rgba(231,76,60,0.08);border-color:rgba(231,76,60,0.25);"><strong style="color:#ffa89c;">Mindanao Delegates:</strong> Dorm reservations for Mindanao delegates open in <span id="mindanaoCountdownInline" style="color:#efb866;font-weight:700;">soon</span>. Until then, you may reserve tenting accommodations.</div>
         <div class="note-box" style="margin-top:20px;"><strong>Important:</strong> You will be sharing your accommodation with other PYC 2027 delegates. Room assignments will be coordinated by the organizing team. Prices shown are per person. Roommate requests and group room assignments are not guaranteed.</div>
-        <div id="mindanaoGeneralNote" class="note-box" style="margin-top:12px;"><strong>Mindanao Delegates:</strong> Dorm reservations for Mindanao delegates open in <span id="mindanaoCountdownGeneral" style="color:#c9b897;font-weight:700;">soon</span>. Until then, you are welcome to reserve a tenting space (&#8369;150 per person).</div>
+        <div id="mindanaoGeneralNote" class="note-box" style="margin-top:12px;"><strong>Mindanao Delegates:</strong> Dorm reservations for Mindanao delegates open in <span id="mindanaoCountdownGeneral" style="color:#efb866;font-weight:700;">soon</span>. Until then, you are welcome to reserve a tenting space (&#8369;150 per person).</div>
     </div>
     <script>
         (function(){const c=document.getElementById('stars');const z=['top','bottom','left','right'];for(let i=0;i<50;i++){const s=document.createElement('div');s.className='star';const zone=z[Math.floor(Math.random()*4)];let l,t;if(zone==='top'){l=Math.random()*100;t=Math.random()*20;}else if(zone==='bottom'){l=Math.random()*100;t=80+Math.random()*20;}else if(zone==='left'){l=Math.random()*15;t=20+Math.random()*60;}else{l=85+Math.random()*15;t=20+Math.random()*60;}const sz=Math.random()*3+2;s.style.cssText=`width:${sz}px;height:${sz}px;left:${l}%;top:${t}%;animation-delay:${Math.random()*3}s;animation-duration:${Math.random()*2+2}s;`;c.appendChild(s);}})();
@@ -449,7 +449,7 @@
             if(document.getElementById('lookupName')) document.getElementById('lookupName').value='';
             if(document.getElementById('lookupPYC')) document.getElementById('lookupPYC').value='';
             sessionStorage.removeItem('accommLookupPyc');
-            document.getElementById('accommodationsList').innerHTML='<p style="color:rgba(245,245,245,0.4);text-align:center;padding:20px;">Look up your registration to see available accommodations.</p>';
+            document.getElementById('accommodationsList').innerHTML='<p style="color:rgba(242,240,243,0.7);text-align:center;padding:20px;">Look up your registration to see available accommodations.</p>';
             renderCart();
         }
 
@@ -490,11 +490,11 @@
             });
             document.getElementById('confirmMembersBtn').style.display = 'none';
             document.getElementById('memberSelectHint').innerHTML = 'Reserving for ' + maxSpots + ' member' + (maxSpots > 1 ? 's' : '') +
-                ' <span style="color:rgba(245,245,245,0.4);">(</span>' +
+                ' <span style="color:rgba(242,240,243,0.7);">(</span>' +
                 (groupGenderCounts.Male > 0 ? groupGenderCounts.Male + ' male' : '') +
                 (groupGenderCounts.Male > 0 && groupGenderCounts.Female > 0 ? ', ' : '') +
                 (groupGenderCounts.Female > 0 ? groupGenderCounts.Female + ' female' : '') +
-                '<span style="color:rgba(245,245,245,0.4);">)</span> &mdash; ' +
+                '<span style="color:rgba(242,240,243,0.7);">)</span> &mdash; ' +
                 '<span class="terms-link" onclick="resetMemberSelection()" style="font-size:0.82rem;">Change selection</span>';
             loadAccommodations();
         }
@@ -504,7 +504,7 @@
             document.querySelectorAll('.member-select').forEach(el => { el.classList.remove('selected'); el.style.opacity = '1'; el.style.pointerEvents = 'auto'; el.style.cursor = 'pointer'; el.querySelector('.ms-check').innerHTML = ''; });
             document.getElementById('memberSelectHint').textContent = 'Select the members you want to reserve accommodations for:';
             document.getElementById('confirmMembersBtn').disabled = true; document.getElementById('confirmMembersBtn').style.display = 'inline-block';
-            document.getElementById('accommodationsList').innerHTML = '<p style="color:rgba(245,245,245,0.4);text-align:center;padding:20px;">Select members above, then press Continue to see available accommodations.</p>';
+            document.getElementById('accommodationsList').innerHTML = '<p style="color:rgba(242,240,243,0.7);text-align:center;padding:20px;">Select members above, then press Continue to see available accommodations.</p>';
             renderCart();
         }
 
@@ -593,7 +593,7 @@
                         document.getElementById('confirmMembersBtn').disabled = true;
                         document.getElementById('confirmMembersBtn').style.display = 'inline-block';
                         document.getElementById('groupBox').style.display = 'block';
-                        document.getElementById('accommodationsList').innerHTML = '<p style="color:rgba(245,245,245,0.4);text-align:center;padding:20px;">Select members above, then press Continue to see available accommodations.</p>';
+                        document.getElementById('accommodationsList').innerHTML = '<p style="color:rgba(242,240,243,0.7);text-align:center;padding:20px;">Select members above, then press Continue to see available accommodations.</p>';
                     } else {
                         document.getElementById('dispType').textContent = 'Individual';
                         const member = groupMembers[0] || data.members[0];
@@ -699,12 +699,12 @@
                     notice.style.display = 'none';
                     form.style.display = 'none';
                     ownDisplay.style.display = 'block';
-                    let h = '<p style="color:rgba(245,245,245,0.6);font-size:0.85rem;margin-bottom:8px;">You have requested to room with:</p>';
+                    let h = '<p style="color:rgba(242,240,243,0.76);font-size:0.85rem;margin-bottom:8px;">You have requested to room with:</p>';
                     (roommateStatus.requestedMembers || []).forEach(function(m) {
                         h += '<div style="padding:6px 0;font-size:0.88rem;color:var(--text-light);">' + escHtml(m.name) + ' <span style="color:var(--secondary-gold);font-size:0.8rem;">' + escHtml(m.pycNumber) + '</span></div>';
                     });
-                    h += '<p style="color:rgba(245,245,245,0.4);font-size:0.78rem;margin-top:8px;">Roommate requests are not guaranteed and subject to availability.</p>';
-                    h += '<button onclick="cancelRoommateRequest()" id="cancelRmBtn" style="margin-top:10px;padding:8px 18px;background:transparent;border:1px solid rgba(231,76,60,0.4);color:#e74c3c;border-radius:8px;font-size:0.82rem;font-weight:600;cursor:pointer;">Cancel Request</button>';
+                    h += '<p style="color:rgba(242,240,243,0.7);font-size:0.78rem;margin-top:8px;">Roommate requests are not guaranteed and subject to availability.</p>';
+                    h += '<button onclick="cancelRoommateRequest()" id="cancelRmBtn" style="margin-top:10px;padding:8px 18px;background:transparent;border:1px solid rgba(231,76,60,0.4);color:#ffa89c;border-radius:8px;font-size:0.82rem;font-weight:600;cursor:pointer;">Cancel Request</button>';
                     document.getElementById('ownRequestMembers').innerHTML = h;
                 } else if (roommateStatus.requestedBy) {
                     // Someone else requested this user
@@ -716,7 +716,7 @@
                     if (others.length > 0) {
                         txt += ' Also in the group: ' + others.map(function(m) { return escHtml(m.name); }).join(', ') + '.';
                     }
-                    txt += '<br><span style="color:rgba(245,245,245,0.5);font-size:0.82rem;">Roommate requests are not guaranteed and subject to availability.</span>';
+                    txt += '<br><span style="color:rgba(242,240,243,0.7);font-size:0.82rem;">Roommate requests are not guaranteed and subject to availability.</span>';
                     document.getElementById('roommateNoticeText').innerHTML = txt;
                 } else {
                     // No request exists — show the form
@@ -763,30 +763,30 @@
             var name = document.getElementById('rmName').value.trim();
             var pyc = document.getElementById('rmPYC').value.trim().toUpperCase();
             var result = document.getElementById('rmResult');
-            if (!name || !pyc) { result.innerHTML = '<span style="color:#e74c3c;">Enter both name and PYC number.</span>'; return; }
-            if (roommateMembers.length >= 3) { result.innerHTML = '<span style="color:#e74c3c;">Maximum 3 roommates.</span>'; return; }
+            if (!name || !pyc) { result.innerHTML = '<span style="color:#ffa89c;">Enter both name and PYC number.</span>'; return; }
+            if (roommateMembers.length >= 3) { result.innerHTML = '<span style="color:#ffa89c;">Maximum 3 roommates.</span>'; return; }
 
             // Check not adding self
             var selfPyc = getUserPyc();
-            if (pyc === selfPyc.toUpperCase()) { result.innerHTML = '<span style="color:#e74c3c;">You cannot add yourself.</span>'; return; }
+            if (pyc === selfPyc.toUpperCase()) { result.innerHTML = '<span style="color:#ffa89c;">You cannot add yourself.</span>'; return; }
             if (roommateMembers.some(function(m) { return m.pycNumber === pyc; })) { result.innerHTML = '<span style="color:var(--secondary-gold);">Already added.</span>'; return; }
 
-            result.innerHTML = '<span style="color:rgba(245,245,245,0.4);">Looking up...</span>';
+            result.innerHTML = '<span style="color:rgba(242,240,243,0.7);">Looking up...</span>';
             try {
                 var res = await fetch('/.netlify/functions/roommate-lookup', {
                     method: 'POST', headers: {'Content-Type':'application/json'},
                     body: JSON.stringify({ pycNumber: pyc, companionName: name, email: registrantEmail, ownPyc: selfPyc })
                 });
                 var data = await res.json();
-                if (!data.found) { result.innerHTML = '<span style="color:#e74c3c;">' + (data.message || 'No match found.') + '</span>'; return; }
-                if (data.alreadyInGroup) { result.innerHTML = '<span style="color:#e74c3c;">' + escHtml(data.name) + ' is already in a roommate group.</span>'; return; }
+                if (!data.found) { result.innerHTML = '<span style="color:#ffa89c;">' + (data.message || 'No match found.') + '</span>'; return; }
+                if (data.alreadyInGroup) { result.innerHTML = '<span style="color:#ffa89c;">' + escHtml(data.name) + ' is already in a roommate group.</span>'; return; }
 
                 roommateMembers.push({ name: data.name, pycNumber: data.pycNumber });
                 result.innerHTML = '<span style="color:var(--secondary-gold);">Added ' + escHtml(data.name) + '</span>';
                 document.getElementById('rmName').value = '';
                 document.getElementById('rmPYC').value = '';
                 renderRoommateList();
-            } catch(e) { result.innerHTML = '<span style="color:#e74c3c;">Error: ' + e.message + '</span>'; }
+            } catch(e) { result.innerHTML = '<span style="color:#ffa89c;">Error: ' + e.message + '</span>'; }
         }
 
         function renderRoommateList() {
@@ -794,9 +794,9 @@
             if (roommateMembers.length === 0) { el.innerHTML = ''; document.getElementById('submitRoommateBtn').style.display = 'none'; return; }
             var h = '';
             roommateMembers.forEach(function(m, i) {
-                h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(201, 184, 151,0.06);border:1px solid rgba(201, 184, 151,0.15);border-radius:8px;margin-bottom:6px;">'
+                h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(239,184,102,0.06);border:1px solid rgba(239,184,102,0.15);border-radius:8px;margin-bottom:6px;">'
                     + '<span style="flex:1;font-size:0.88rem;color:var(--text-light);">' + escHtml(m.name) + ' <span style="color:var(--secondary-gold);font-size:0.8rem;">' + escHtml(m.pycNumber) + '</span></span>'
-                    + '<span onclick="removeRoommate(' + i + ')" style="color:#e74c3c;cursor:pointer;font-size:0.82rem;font-weight:600;">Remove</span></div>';
+                    + '<span onclick="removeRoommate(' + i + ')" style="color:#ffa89c;cursor:pointer;font-size:0.82rem;font-weight:600;">Remove</span></div>';
             });
             el.innerHTML = h;
             document.getElementById('submitRoommateBtn').style.display = roommateMembers.length > 0 ? 'block' : 'none';
@@ -829,11 +829,11 @@
                     // Show success and switch to own-request display
                     document.getElementById('roommateForm').style.display = 'none';
                     document.getElementById('ownRequestDisplay').style.display = 'block';
-                    var h = '<p style="color:rgba(245,245,245,0.6);font-size:0.85rem;margin-bottom:8px;">You have requested to room with:</p>';
+                    var h = '<p style="color:rgba(242,240,243,0.76);font-size:0.85rem;margin-bottom:8px;">You have requested to room with:</p>';
                     roommateMembers.forEach(function(m) {
                         h += '<div style="padding:6px 0;font-size:0.88rem;color:var(--text-light);">' + escHtml(m.name) + ' <span style="color:var(--secondary-gold);font-size:0.8rem;">' + escHtml(m.pycNumber) + '</span></div>';
                     });
-                    h += '<p style="color:rgba(245,245,245,0.4);font-size:0.78rem;margin-top:8px;">Roommate requests are not guaranteed and subject to availability.</p>';
+                    h += '<p style="color:rgba(242,240,243,0.7);font-size:0.78rem;margin-top:8px;">Roommate requests are not guaranteed and subject to availability.</p>';
                     document.getElementById('ownRequestMembers').innerHTML = h;
                     showAlert('Roommate request submitted!', 'success');
                 } else {
@@ -976,18 +976,18 @@
                         h+=`<div class="gender-limit-note">Individual registration \u2014 max 1 spot</div>`;
                     }
                 } else if (identityConfirmed && maxForType === 0 && a.gender_restriction) {
-                    h+=`<p style="color:rgba(245,245,245,0.4);font-size:0.85rem;text-align:center;padding:10px 0;">No ${a.gender_restriction.toLowerCase()} members in your registration</p>`;
+                    h+=`<p style="color:rgba(242,240,243,0.7);font-size:0.85rem;text-align:center;padding:10px 0;">No ${a.gender_restriction.toLowerCase()} members in your registration</p>`;
                 } else {
                     h+=`<button class="reserve-btn" disabled>Look up registration first</button>`;
                 }
                 h+=`</div>`;
             });
             // Tenting card — always shown, links to separate tenting page
-            h+=`<div class="accomm-card" style="border-color:rgba(201, 184, 151,0.3);">
-                <div class="card-header"><h3>Camping / Tenting</h3><div class="price" style="background:rgba(201, 184, 151,0.15);color:var(--secondary-gold);">&#8369;150/person</div></div>
+            h+=`<div class="accomm-card" style="border-color:rgba(239,184,102,0.3);">
+                <div class="card-header"><h3>Camping / Tenting</h3><div class="price" style="background:rgba(239,184,102,0.15);color:var(--secondary-gold);">&#8369;150/person</div></div>
                 <p class="description">Bring your own tent. Each tenting space is 2m&times;2m under a shared canopy. 2-4 people per tent.</p>
                 <div class="details"><span class="detail-tag">Any gender</span><span class="detail-tag">Bring your own tent</span><span class="detail-tag">10 canopies available</span></div>
-                <a href="/tenting" class="reserve-btn" style="background:rgba(201, 184, 151,0.15);color:var(--secondary-gold);border-color:rgba(201, 184, 151,0.3);display:block;text-align:center;text-decoration:none;">Reserve Tenting Space</a>
+                <a href="/tenting" class="reserve-btn" style="background:rgba(239,184,102,0.15);color:var(--secondary-gold);border-color:rgba(239,184,102,0.3);display:block;text-align:center;text-decoration:none;">Reserve Tenting Space</a>
             </div>`;
             h+='</div>'; c.innerHTML=h;
         }
@@ -1239,7 +1239,7 @@
                 unlockBanner = document.createElement('div');
                 unlockBanner.id = 'mindanaoUnlockBanner';
                 unlockBanner.className = 'note-box';
-                unlockBanner.style.cssText = 'background:rgba(39,174,96,0.12);border-color:rgba(39,174,96,0.4);color:#27ae60;font-weight:600;text-align:center;transition:opacity 0.6s ease;margin-bottom:16px;';
+                unlockBanner.style.cssText = 'background:rgba(39,174,96,0.12);border-color:rgba(39,174,96,0.4);color:#7fe0a5;font-weight:600;text-align:center;transition:opacity 0.6s ease;margin-bottom:16px;';
                 unlockBanner.innerHTML = '&#10003; Mindanao delegates can now reserve dorm rooms.';
                 var listEl = document.getElementById('accommodationsList');
                 if (listEl && listEl.parentNode) {
@@ -1304,7 +1304,7 @@
                     if (!dragging) return; dragging = false;
                     if (currentX / maxDrag >= 0.85) {
                         completed = true; track.classList.add('completed');
-                        label.textContent = 'Processing...'; label.style.opacity = '1'; label.style.color = 'rgba(201, 184, 151,0.8)';
+                        label.textContent = 'Processing...'; label.style.opacity = '1'; label.style.color = 'rgba(239,184,102,0.8)';
                         hiddenBtn.click();
                         setTimeout(function() { if (completed) resetSlide(); }, 2000);
                     } else { track.classList.add('resetting'); handle.style.left = '4px'; fill.style.width = '0px'; label.style.opacity = '0.5'; currentX = 0; }

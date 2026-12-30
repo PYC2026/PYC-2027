@@ -6,20 +6,21 @@ function buildEmailHtml(innerContent, subtitle) {
   return '<!DOCTYPE html><html><head><style>' +
     'body{font-family:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif;background-color:#f5f5f5;margin:0;padding:0;}' +
     '.container{max-width:600px;margin:40px auto;background:white;border-radius:10px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.1);}' +
-    '.info-box{background:#f8f9fa;border-left:4px solid #d4a556;padding:20px;margin:20px 0;border-radius:4px;}' +
+    '.info-box{background:#f8f9fa;border-left:4px solid #f3a830;padding:20px;margin:20px 0;border-radius:4px;}' +
     '.info-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e0e0e0;font-size:14px;}' +
     '.info-row:last-child{border-bottom:none;}' +
-    '.info-label{font-weight:600;color:#1a2332;}' +
+    '.info-label{font-weight:600;color:#4c4555;}' +
     '.info-value{color:#555;}' +
-    '.total-bar{background:#d4a556;color:white;padding:15px 20px;margin:20px 0;border-radius:8px;display:flex;justify-content:space-between;font-size:18px;font-weight:bold;}' +
+    '.total-bar{background:#f3a830;color:#2b2532;padding:15px 20px;margin:20px 0;border-radius:8px;display:flex;justify-content:space-between;font-size:18px;font-weight:bold;}' +
     '</style></head><body><div class="container">' +
-    '<img src="' + (process.env.URL || 'https://philippineyouthforchrist.org') + '/img/worship.jpg" alt="PYC 2027" style="width:100%;display:block;border-radius:10px 10px 0 0;">' +
-    '<div style="background:linear-gradient(135deg,#1a2332 0%,#2a3f5f 100%);color:#d4a556;padding:20px;text-align:center;">' +
+    '<img src="' + (process.env.URL || 'https://pyc2027.netlify.app') + '/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" style="width:100%;display:block;border-radius:10px 10px 0 0;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">' +
+    '<div style="background:#4c4555;color:#f3a830;padding:20px;text-align:center;">' +
       '<h1 style="margin:0;font-size:28px;letter-spacing:2px;">PYC 2027</h1>' +
       '<p style="color:#f5f5f5;margin:5px 0 0;">' + (subtitle || 'Tenting Reservation') + '</p>' +
     '</div>' +
     '<div style="padding:40px 30px;">' + innerContent + '</div>' +
     '<div style="background:#f8f9fa;padding:20px;text-align:center;color:#666;font-size:14px;">' +
+      '<img src="' + (process.env.URL || 'https://pyc2027.netlify.app') + '/img/theme/logo-plum.png" alt="PYC" width="110" height="60" style="display:inline-block;width:110px;height:60px;border-radius:8px;background:#4c4555;color:#f2f0f3;">' +
       '<p><strong>Philippine Youth for Christ</strong></p>' +
       '<p style="color:#999;">June 2-6 | Davao, Mindanao | Venue to be announced</p>' +
     '</div></div></body></html>';
@@ -99,7 +100,7 @@ exports.handler = async (event) => {
     }).join('');
 
     if (approve) {
-      const inner = '<h2 style="color:#1a2332;">&#9989; Tenting Payment Confirmed!</h2>' +
+      const inner = '<h2 style="color:#4c4555;">&#9989; Tenting Payment Confirmed!</h2>' +
         '<p>Dear ' + first.registrant_name + ',</p>' +
         '<p>Great news! Your tenting payment has been verified and your reservation is confirmed for PYC 2027.</p>' +
         '<div class="info-box">' +
@@ -113,7 +114,7 @@ exports.handler = async (event) => {
         '<p style="color:#666;font-size:14px;margin-top:20px;">Please bring your own tent. Each tenting space is 2m&times;2m under a shared canopy. See you at PYC 2027!</p>';
       await sendEmail(first.registrant_email, first.registrant_name, 'Tenting Payment Confirmed - PYC 2027', inner, 'Tenting Reservation');
     } else {
-      const inner = '<h2 style="color:#1a2332;">&#10060; Tenting Payment Needs Attention</h2>' +
+      const inner = '<h2 style="color:#4c4555;">&#10060; Tenting Payment Needs Attention</h2>' +
         '<p>Dear ' + first.registrant_name + ',</p>' +
         '<p>We were unable to verify your recent tenting payment proof. This could be due to an unclear screenshot, wrong amount, or a missing transaction reference.</p>' +
         '<p>Please reply to this email or contact us so we can help sort this out.</p>' +

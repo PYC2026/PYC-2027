@@ -13,14 +13,14 @@
         }
 
         :root {
-            --primary-navy: #1c1c1e;
-            --secondary-gold: #c9b897;
-            --text-light: #f5f5f5;
+            --primary-navy: #2f2937;
+            --secondary-gold: #efb866;
+            --text-light: #f2f0f3;
         }
 
         body {
             font-family: 'Montserrat', sans-serif;
-            background: linear-gradient(135deg, #000000 0%, #1c1c1e 50%, #2c2c2e 100%);
+            background: linear-gradient(135deg, #4c4555 0%, #2f2937 50%, #3d3646 100%);
             color: var(--text-light);
             min-height: 100vh;
             padding: 40px 20px;
@@ -29,7 +29,7 @@
         .container {
             max-width: 600px;
             margin: 0 auto;
-            background: rgba(28, 28, 30, 0.95);
+            background: rgba(47,41,55, 0.95);
             border-radius: 15px;
             padding: 40px;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
@@ -46,7 +46,7 @@
 
         .subtitle {
             text-align: center;
-            color: rgba(245, 245, 245, 0.7);
+            color: rgba(242,240,243, 0.82);
             margin-bottom: 30px;
             font-size: 0.9rem;
         }
@@ -61,7 +61,7 @@
         .alert-error {
             background: rgba(231, 76, 60, 0.2);
             border: 1px solid rgba(231, 76, 60, 0.5);
-            color: #ff6b6b;
+            color: #ffa89c;
         }
 
         .alert-success {
@@ -82,7 +82,7 @@
             display: block;
             margin-bottom: 8px;
             font-weight: 500;
-            color: rgba(245, 245, 245, 0.9);
+            color: rgba(242,240,243, 0.9);
         }
 
         input[type="text"],
@@ -91,7 +91,7 @@
             width: 100%;
             padding: 12px 15px;
             background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(201, 184, 151, 0.3);
+            border: 1px solid rgba(239,184,102, 0.3);
             border-radius: 8px;
             color: var(--text-light);
             font-size: 1rem;
@@ -112,7 +112,7 @@
 
         .file-info {
             font-size: 0.85rem;
-            color: rgba(245, 245, 245, 0.6);
+            color: rgba(242,240,243, 0.76);
             margin-top: 5px;
         }
 
@@ -124,7 +124,7 @@
         .preview-container img {
             max-width: 100%;
             border-radius: 8px;
-            border: 2px solid rgba(201, 184, 151, 0.3);
+            border: 2px solid rgba(239,184,102, 0.3);
         }
 
         .submit-btn {
@@ -135,19 +135,19 @@
             font-weight: 700;
             letter-spacing: 2px;
             text-transform: uppercase;
-            background: linear-gradient(135deg, var(--secondary-gold) 0%, #b5a27f 100%);
+            background: linear-gradient(135deg, var(--secondary-gold) 0%, #e0a04a 100%);
             color: var(--primary-navy);
             border: none;
             border-radius: 12px;
             cursor: pointer;
             transition: all 0.4s ease;
-            box-shadow: 0 10px 30px rgba(201, 184, 151, 0.3);
+            box-shadow: 0 10px 30px rgba(239,184,102, 0.3);
             margin-top: 30px;
         }
 
         .submit-btn:hover {
             transform: translateY(-2px);
-            box-shadow: 0 15px 40px rgba(201, 184, 151, 0.4);
+            box-shadow: 0 15px 40px rgba(239,184,102, 0.4);
         }
 
         .submit-btn:disabled {
@@ -157,8 +157,8 @@
         }
 
         .spinner {
-            border: 3px solid rgba(28, 28, 30, 0.3);
-            border-top: 3px solid #1c1c1e;
+            border: 3px solid rgba(47,41,55, 0.3);
+            border-top: 3px solid #2f2937;
             border-radius: 50%;
             width: 20px;
             height: 20px;
@@ -173,7 +173,7 @@
         }
 
         .info-box {
-            background: rgba(201, 184, 151, 0.1);
+            background: rgba(239,184,102, 0.1);
             border-left: 4px solid var(--secondary-gold);
             padding: 15px;
             border-radius: 4px;
@@ -187,7 +187,7 @@
 
         .info-box li {
             margin: 5px 0;
-            color: rgba(245, 245, 245, 0.8);
+            color: rgba(242,240,243, 0.8);
         }
 
         /* Loading Overlay */
@@ -198,7 +198,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: linear-gradient(135deg, #000000 0%, #1c1c1e 50%, #2c2c2e 100%);
+            background: linear-gradient(135deg, #4c4555 0%, #2f2937 50%, #3d3646 100%);
             z-index: 10000;
             justify-content: center;
             align-items: center;
@@ -218,7 +218,7 @@
         .loading-spinner span {
             position: absolute;
             border-radius: 50px;
-            box-shadow: inset 0 0 0 3px #c9b897;
+            box-shadow: inset 0 0 0 3px #efb866;
             animation: loaderMorph 2.5s infinite;
         }
         .loading-spinner span:nth-child(2) {
@@ -245,7 +245,7 @@
         }
 
         .loading-subtext {
-            color: rgba(245, 245, 245, 0.7);
+            color: rgba(242,240,243, 0.82);
         }
 
         @keyframes fadeInUp {
@@ -261,24 +261,24 @@
 
         /* Slide Button */
         .slide-btn-wrapper { width: 100%; margin-top: 10px; }
-        .slide-btn-track { position: relative; height: 58px; background: rgba(255,255,255,0.04); border: 1px solid rgba(201, 184, 151,0.3); border-radius: 50px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-        .slide-btn-track.completed { border-color: rgba(201, 184, 151,0.5); }
-        .slide-btn-fill { position: absolute; top: 0; left: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(201, 184, 151,0.15), rgba(201, 184, 151,0.25)); border-radius: 50px; transition: none; }
+        .slide-btn-track { position: relative; height: 58px; background: rgba(255,255,255,0.04); border: 1px solid rgba(239,184,102,0.3); border-radius: 50px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+        .slide-btn-track.completed { border-color: rgba(239,184,102,0.5); }
+        .slide-btn-fill { position: absolute; top: 0; left: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(239,184,102,0.15), rgba(239,184,102,0.25)); border-radius: 50px; transition: none; }
         .slide-btn-track.resetting .slide-btn-fill { transition: width 0.3s ease; }
-        .slide-btn-track.completed .slide-btn-fill { background: linear-gradient(90deg, rgba(201, 184, 151,0.15), rgba(201, 184, 151,0.35)); width: 100% !important; }
-        .slide-btn-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Montserrat', sans-serif; font-size: 0.9rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: rgba(201, 184, 151,0.5); white-space: nowrap; pointer-events: none; transition: opacity 0.2s; }
+        .slide-btn-track.completed .slide-btn-fill { background: linear-gradient(90deg, rgba(239,184,102,0.15), rgba(239,184,102,0.35)); width: 100% !important; }
+        .slide-btn-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Montserrat', sans-serif; font-size: 0.9rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: rgba(239,184,102,0.5); white-space: nowrap; pointer-events: none; transition: opacity 0.2s; }
         
-        .slide-btn-handle { position: absolute; top: 4px; left: 4px; width: 50px; height: 50px; background: linear-gradient(135deg, #c9b897, #b5a27f); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: grab; z-index: 2; transition: none; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+        .slide-btn-handle { position: absolute; top: 4px; left: 4px; width: 50px; height: 50px; background: linear-gradient(135deg, #efb866, #e0a04a); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: grab; z-index: 2; transition: none; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
         .slide-btn-handle:active { cursor: grabbing; }
         .slide-btn-track.resetting .slide-btn-handle { transition: left 0.3s ease; }
-        .slide-btn-handle svg { width: 22px; height: 22px; fill: none; stroke: #1c1c1e; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-        .slide-btn-track.completed .slide-btn-handle { background: linear-gradient(135deg, #c9b897, #b5a27f); left: calc(100% - 54px) !important; transition: left 0.3s; }
+        .slide-btn-handle svg { width: 22px; height: 22px; fill: none; stroke: #2f2937; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+        .slide-btn-track.completed .slide-btn-handle { background: linear-gradient(135deg, #efb866, #e0a04a); left: calc(100% - 54px) !important; transition: left 0.3s; }
         .slide-btn-track.completed .slide-btn-handle svg { display: none; }
         .slide-btn-loading { display: none; width: 30px; height: 30px; position: relative; }
         .slide-btn-loading .orbit { position: absolute; border: 2px solid transparent; border-radius: 50%; }
-        .slide-btn-loading .orbit-1 { inset: 0; border-top-color: #1c1c1e; animation: spin 1s linear infinite; }
-        .slide-btn-loading .orbit-2 { inset: 4px; border-top-color: #1c1c1e; animation: spin-reverse 1.5s linear infinite; }
-        .slide-btn-loading .orbit-3 { inset: 8px; border-top-color: #1c1c1e; animation: spin 0.8s linear infinite; }
+        .slide-btn-loading .orbit-1 { inset: 0; border-top-color: #2f2937; animation: spin 1s linear infinite; }
+        .slide-btn-loading .orbit-2 { inset: 4px; border-top-color: #2f2937; animation: spin-reverse 1.5s linear infinite; }
+        .slide-btn-loading .orbit-3 { inset: 8px; border-top-color: #2f2937; animation: spin 0.8s linear infinite; }
         @keyframes spin-reverse { to { transform: rotate(-360deg); } }
         .slide-btn-track.completed .slide-btn-loading { display: block; }
         .slide-btn-dots { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none; }
@@ -286,7 +286,7 @@
         .slide-btn-track.completed .slide-btn-label { top: 35%; }
         @media (max-width: 480px) { .slide-btn-track { height: 52px; } .slide-btn-handle { width: 44px; height: 44px; } .slide-btn-label { font-size: 0.8rem; } }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="container">
@@ -335,7 +335,7 @@
                 <div class="form-group">
                     <label for="transactionRef">Transaction Reference Number *</label>
                     <input type="text" id="transactionRef" placeholder="Enter your GCash or bank reference number" required
-                        style="width:100%;padding:14px 18px;background:rgba(255,255,255,0.05);border:1px solid rgba(201, 184, 151,0.3);border-radius:10px;color:#f5f5f5;font-family:'Montserrat',sans-serif;font-size:1rem;">
+                        style="width:100%;padding:14px 18px;background:rgba(255,255,255,0.05);border:1px solid rgba(239,184,102,0.3);border-radius:10px;color:#f2f0f3;font-family:'Montserrat',sans-serif;font-size:1rem;">
                     <div class="file-info">Found in your payment receipt or bank confirmation</div>
                 </div>
                 <div class="form-group">
@@ -356,7 +356,7 @@
                 <div class="slide-btn-track" data-slide-btn="submitBtn">
                     <div class="slide-btn-fill"></div>
                     <span class="slide-btn-label">Slide to Resubmit →</span>
-                    <div class="slide-btn-dots"><svg width="40" height="24" viewBox="0 0 24 24"><circle cx="4" cy="12" r="2" fill="#c9b897"><animate id="sr1" begin="0;sr3.end+0.25s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle><circle cx="12" cy="12" r="2" fill="#c9b897"><animate begin="sr1.begin+0.1s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle><circle cx="20" cy="12" r="2" fill="#c9b897"><animate id="sr3" begin="sr1.begin+0.2s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle></svg></div>
+                    <div class="slide-btn-dots"><svg width="40" height="24" viewBox="0 0 24 24"><circle cx="4" cy="12" r="2" fill="#efb866"><animate id="sr1" begin="0;sr3.end+0.25s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle><circle cx="12" cy="12" r="2" fill="#efb866"><animate begin="sr1.begin+0.1s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle><circle cx="20" cy="12" r="2" fill="#efb866"><animate id="sr3" begin="sr1.begin+0.2s" attributeName="cy" calcMode="spline" dur="0.6s" values="12;6;12" keySplines=".33,.66,.66,1;.33,0,.66,.33"/></circle></svg></div>
                     <div class="slide-btn-handle">
                         <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                         <div class="slide-btn-loading"><div class="orbit orbit-1"></div><div class="orbit orbit-2"></div><div class="orbit orbit-3"></div></div>
@@ -419,18 +419,18 @@
             
             if (confirmEmail === '') {
                 emailMatchMessage.style.display = 'none';
-                confirmEmailInput.style.borderColor = 'rgba(201, 184, 151, 0.3)';
+                confirmEmailInput.style.borderColor = 'rgba(239,184,102, 0.3)';
                 return;
             }
             
             if (email === confirmEmail) {
                 emailMatchMessage.style.display = 'block';
-                emailMatchMessage.style.color = '#27ae60';
+                emailMatchMessage.style.color = '#7fe0a5';
                 emailMatchMessage.textContent = '✓ Emails match';
                 confirmEmailInput.style.borderColor = '#27ae60';
             } else {
                 emailMatchMessage.style.display = 'block';
-                emailMatchMessage.style.color = '#e74c3c';
+                emailMatchMessage.style.color = '#ffa89c';
                 emailMatchMessage.textContent = '✗ Emails do not match';
                 confirmEmailInput.style.borderColor = '#e74c3c';
             }
@@ -575,7 +575,7 @@
                 }
                 function onEnd() {
                     if (!dragging) return; dragging = false;
-                    if (currentX / maxDrag >= 0.85) { completed = true; track.classList.add('completed'); label.textContent = 'Resubmitting...'; label.style.opacity = '1'; label.style.color = 'rgba(201, 184, 151,0.8)'; hiddenBtn.click(); setTimeout(function() { if (completed && !hiddenBtn.disabled) resetSlide(); }, 800); }
+                    if (currentX / maxDrag >= 0.85) { completed = true; track.classList.add('completed'); label.textContent = 'Resubmitting...'; label.style.opacity = '1'; label.style.color = 'rgba(239,184,102,0.8)'; hiddenBtn.click(); setTimeout(function() { if (completed && !hiddenBtn.disabled) resetSlide(); }, 800); }
                     else { track.classList.add('resetting'); handle.style.left = '4px'; fill.style.width = '0px'; label.style.opacity = '0.5'; currentX = 0; }
                 }
                 handle.addEventListener('mousedown', onStart); handle.addEventListener('touchstart', onStart, { passive: true });

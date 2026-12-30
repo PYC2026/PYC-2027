@@ -48,15 +48,16 @@ if (typeof module !== 'undefined' && module.exports) {
         var css = document.createElement('style');
         css.textContent =
             'html.pyc-held body > *:not(#pycHold) { display: none !important; }' +
-            'html.pyc-held body { background: #000 !important; }' +
-            '#pycHold { min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px; text-align: center; color: #f5f5f7; font-family: Inter, -apple-system, "Segoe UI", Arial, sans-serif; }' +
-            '#pycHold img { width: 170px; height: auto; margin-bottom: 36px; }' +
-            '#pycHold h1 { margin: 0; font: 700 clamp(2rem, 7vw, 3.4rem)/1.08 Inter, -apple-system, "Segoe UI", Arial, sans-serif; letter-spacing: -0.035em; color: #f5f5f7; text-transform: none; }' +
-            '#pycHold p { margin: 18px 0 0; max-width: 34em; font-size: 1.1rem; line-height: 1.55; color: #a1a1a6; }' +
+            'html.pyc-held, html.pyc-held body { background: #4c4555 !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }' +
+            '#pycHold { min-height: 100vh; min-height: 100svh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px; text-align: center; color: #f2f0f3; overflow: hidden; background: url(/img/theme/leaves-left.webp) left min(0px, calc(50vw - 720px)) top 0 / auto 100% no-repeat, url(/img/theme/leaves-right.webp) right min(0px, calc(50vw - 720px)) top 0 / auto 100% no-repeat, #4c4555; font-family: Inter, -apple-system, "Segoe UI", Arial, sans-serif; }' +
+            '#pycHold .hold-theme { width: min(78vw, 400px); height: auto; margin-bottom: 34px; }' +
+            '#pycHold .hold-logo { width: 120px; height: auto; margin-top: 46px; }' +
+            '#pycHold h1 { margin: 0; font-size: clamp(2.5rem, 9vw, 4rem); line-height: 1; color: #f2f0f3; text-wrap: balance; }' +
+            '#pycHold p { margin: 18px 0 0; max-width: 34em; font-size: 1.1rem; line-height: 1.55; color: #dcd8e0; }' +
             '#pycHold .hold-links { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }' +
-            '#pycHold a { display: inline-block; padding: 13px 26px; border-radius: 999px; font-weight: 600; text-decoration: none; background: #d4a556; color: #000; }' +
+            '#pycHold a { display: inline-block; padding: 13px 26px; border-radius: 999px; font-weight: 600; text-decoration: none; background: #f3a830; color: #000; }' +
             '#pycHold .hold-break { flex-basis: 100%; height: 0; }' +
-            '#pycHold a.quiet { background: transparent; color: #f5f5f7; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35); }';
+            '#pycHold a.quiet { background: transparent; color: #f2f0f3; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35); }';
         document.head.appendChild(css);
 
         function show() {
@@ -64,13 +65,14 @@ if (typeof module !== 'undefined' && module.exports) {
             var box = document.createElement('div');
             box.id = 'pycHold';
             box.innerHTML =
-                '<img src="/img/pyc-logo.png" alt="PYC logo">' +
+                '<img class="hold-theme" src="/img/theme/abide.webp" width="1000" height="427" alt="PYC 2027: Abide">' +
                 '<h1>' + notice.title + '</h1>' +
                 '<p>' + notice.text + '</p>' +
                 '<p>' + notice.follow + '</p>' +
                 '<div class="hold-links"><a href="/">Back to the home page</a><span class="hold-break"></span>' +
                 '<a class="quiet" href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" target="_blank" rel="noopener">Facebook</a>' +
-                '<a class="quiet" href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" target="_blank" rel="noopener">Instagram</a></div>';
+                '<a class="quiet" href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" target="_blank" rel="noopener">Instagram</a></div>' +
+                '<img class="hold-logo" src="/img/pyc-logo.png" alt="Philippine Youth for Christ logo">';
             document.body.appendChild(box);
         }
         // register-v2.html and volunteer.html call release() after the server confirms a staff tester. It only

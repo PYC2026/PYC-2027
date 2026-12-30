@@ -13,27 +13,28 @@ function getEmailTemplate(innerContent) {
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f5f5f5; margin: 0; padding: 0; }
     .container { max-width: 600px; margin: 40px auto; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
     .banner-image { width: 100%; display: block; border-radius: 10px 10px 0 0; }
-    .header { background: linear-gradient(135deg, #1a2332 0%, #2a3f5f 100%); color: #d4a556; padding: 20px; text-align: center; }
+    .header { background: #4c4555; color: #f3a830; padding: 20px; text-align: center; }
     .header h1 { margin: 0; font-size: 28px; letter-spacing: 2px; }
     .content { padding: 40px 30px; }
-    .info-box { background: #f8f9fa; border-left: 4px solid #d4a556; padding: 20px; margin: 20px 0; border-radius: 4px; }
+    .info-box { background: #f8f9fa; border-left: 4px solid #f3a830; padding: 20px; margin: 20px 0; border-radius: 4px; }
     .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e0e0e0; font-size: 14px; }
     .info-row:last-child { border-bottom: none; }
-    .info-label { font-weight: 600; color: #1a2332; }
+    .info-label { font-weight: 600; color: #4c4555; }
     .info-value { color: #555; }
-    .total-bar { background: #d4a556; color: white; padding: 15px 20px; margin: 20px 0; border-radius: 8px; display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; }
-    .btn { display: inline-block; padding: 14px 30px; background: #d4a556; color: #1a2332; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 15px; }
+    .total-bar { background: #f3a830; color: #2b2532; padding: 15px 20px; margin: 20px 0; border-radius: 8px; display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; }
+    .btn { display: inline-block; padding: 14px 30px; background: #f3a830; color: #2b2532; text-decoration: none; border-radius: 8px; font-weight: bold; margin-top: 15px; }
     .footer { background: #f8f9fa; padding: 20px; text-align: center; color: #666; font-size: 14px; }
-    .social-links a { color: #d4a556; text-decoration: none; margin: 0 10px; }
+    .social-links a { color: #4c4555; text-decoration: underline; margin: 0 10px; }
   </style></head><body>
   <div class="container">
-    <img src="${process.env.URL || 'https://philippineyouthforchrist.org'}/img/worship.jpg" alt="PYC 2027" class="banner-image" style="width:100%;display:block;border-radius:10px 10px 0 0;">
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" class="banner-image" style="width:100%;display:block;border-radius:10px 10px 0 0;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
     <div class="header">
       <h1>PYC 2027</h1>
       <p style="color:#f5f5f5;margin:5px 0 0;">Accommodation Reservation</p>
     </div>
     <div class="content">${innerContent}</div>
     <div class="footer">
+      <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/logo-plum.png" alt="PYC" width="110" height="60" style="display:inline-block;width:110px;height:60px;border-radius:8px;background:#4c4555;color:#f2f0f3;">
       <p><strong>Philippine Youth for Christ</strong></p>
       <p style="color:#999;">June 2-6 | Davao, Mindanao | Venue to be announced</p>
       <div class="social-links">
@@ -100,7 +101,7 @@ async function sendPendingEmail(reservation) {
   const confNum = await lookupConfirmationNumber(reservation);
   const displayId = confNum || reservation.id.substring(0, 8);
   const innerHtml = `
-    <h2 style="color:#1a2332;">&#128203; Reservation Under Review</h2>
+    <h2 style="color:#4c4555;">&#128203; Reservation Under Review</h2>
     <p>Dear ${reservation.registrant_name},</p>
     <p>Thank you for reserving your accommodation for PYC 2027! Your payment proof has been received and is being reviewed by our team.</p>
     <div class="info-box">
@@ -127,7 +128,7 @@ async function sendApprovedEmail(reservation) {
   const confNum = await lookupConfirmationNumber(reservation);
   const displayId = confNum || reservation.id.substring(0, 8);
   const innerHtml = `
-    <h2 style="color:#1a2332;">&#9989; Accommodation Confirmed!</h2>
+    <h2 style="color:#4c4555;">&#9989; Accommodation Confirmed!</h2>
     <p>Dear ${reservation.registrant_name},</p>
     <p><strong>Great news!</strong> Your accommodation payment has been verified and your reservation is confirmed.</p>
     <div class="info-box">
@@ -194,7 +195,7 @@ async function sendPendingEmailBatch(reservations) {
   }).join('');
 
   const innerHtml = `
-    <h2 style="color:#1a2332;">&#128203; Reservation Under Review</h2>
+    <h2 style="color:#4c4555;">&#128203; Reservation Under Review</h2>
     <p>Dear ${primary.registrant_name},</p>
     <p>Thank you for reserving your accommodations for PYC 2027! Your payment proof has been received and is being reviewed by our team.</p>
     <div class="info-box">
@@ -235,7 +236,7 @@ async function sendApprovedEmailBatch(reservations) {
   }).join('');
 
   const innerHtml = `
-    <h2 style="color:#1a2332;">&#9989; Accommodations Confirmed!</h2>
+    <h2 style="color:#4c4555;">&#9989; Accommodations Confirmed!</h2>
     <p>Dear ${primary.registrant_name},</p>
     <p><strong>Great news!</strong> Your accommodation payment has been verified and all your reservations are confirmed.</p>
     <div class="info-box">

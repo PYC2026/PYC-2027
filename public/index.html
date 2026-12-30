@@ -3,32 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>PYC 2027 — Philippine Youth for Christ</title>
-    <meta name="description" content="PYC 2027 is June 2–6, 2027 in Davao, Mindanao. Join young people from across the Philippines and the world for five days of worship and the Word. Theme and exact venue to be announced.">
-    <meta name="theme-color" content="#000000">
+    <title>PYC 2027: Abide — Philippine Youth for Christ</title>
+    <meta name="description" content="PYC 2027 is June 2–6, 2027 in Davao, Mindanao. Join young people from across the Philippines and the world for five days of worship and the Word. &ldquo;Abide in me, and I in you.&rdquo; John 15:4.">
+    <meta name="theme-color" content="#4c4555">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <meta property="og:title" content="PYC 2027 — Philippine Youth for Christ">
-    <meta property="og:description" content="June 2–6, 2027 · Davao, Mindanao. Five days of worship and the Word. Theme and exact venue to be announced.">
-    <meta property="og:image" content="https://philippineyouthforchrist.org/img/worship.jpg">
+    <meta property="og:title" content="PYC 2027: Abide — Philippine Youth for Christ">
+    <meta property="og:description" content="June 2–6, 2027 · Davao, Mindanao. &ldquo;Abide in me, and I in you.&rdquo; John 15:4">
+    <meta property="og:image" content="https://pyc2027.netlify.app/img/theme/share.jpg">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="preload" as="image" href="/img/meals-team.jpg">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preload" as="image" href="/img/theme/banner.webp" media="(min-width: 900px) and (min-aspect-ratio: 3/2)">
+    <link rel="preload" as="image" href="/img/theme/abide.webp" media="not all and (min-width: 900px) and (min-aspect-ratio: 3/2)">
     <style>
         /* ---------- Tokens (change the look of the whole page here) ---------- */
         :root {
-            --bg: #000;
-            --bg-soft: #0a0a0b;
-            --bg-light: #f5f5f7;
-            --text: #f5f5f7;
-            --text-dim: rgba(245,245,247,0.68);
-            --ink: #1d1d1f;
-            --ink-dim: #6e6e73;
-            --accent: #d4a556;          /* single accent colour (same gold as theme-2027.css) */
-            --accent-ink: #1d1500;      /* text on accent buttons */
+            --bg: #4c4555;
+            --bg-soft: #423b4a;
+            --bg-light: #f2f0f3;
+            --text: #f2f0f3;
+            --text-dim: rgba(242,240,243,0.78);
+            --ink: #2f2937;
+            --ink-dim: #675f70;
+            --accent: #f3a830;          /* the candle flame in the banner */
+            --accent-ink: #2b2532;      /* text on accent buttons */
+            --leaf: #554e5d;            /* the vines in the banner */
+            --deep: #3a3342;            /* deeper plum: nav, footer, soft sections */
+            --caps: "Bebas Neue", "Arial Narrow", Impact, sans-serif;   /* the banner's small lettering */
             --radius: 28px;
             --nav-h: 52px;
             --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -46,16 +50,16 @@
         /* ---------- Global nav ---------- */
         .gnav {
             position: fixed; inset: 0 0 auto 0; height: var(--nav-h); z-index: 100;
-            background: rgba(0,0,0,0.0); transition: background .3s, backdrop-filter .3s;
+            background: rgba(38,32,45,0.0); transition: background .3s, backdrop-filter .3s;
         }
         .gnav.solid {
-            background: rgba(22,22,23,0.8);
+            background: rgba(58,51,66,0.8);
             -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
         }
         .gnav-inner { max-width: 1120px; height: 100%; margin: 0 auto; padding: 0 22px; display: flex; align-items: center; gap: 28px; }
         .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.01em; font-size: 1.05rem; margin-right: auto; }
                 .gnav-links { display: flex; gap: 28px; list-style: none; }
-        .gnav-links a { font-size: 0.8rem; color: rgba(245,245,247,0.8); transition: color .2s; }
+        .gnav-links a { font-size: 0.8rem; color: rgba(242,240,243,0.8); transition: color .2s; }
         .gnav-links a:hover { color: #fff; }
         .pill {
             display: inline-flex; align-items: center; justify-content: center;
@@ -69,7 +73,7 @@
         .linkarrow { color: var(--accent); font-size: 1.05rem; font-weight: 500; }
         .linkarrow::after { content: " \203A"; }
         .linkarrow:hover { text-decoration: underline; }
-        .facts .linkarrow { color: #946414; }
+        .facts .linkarrow { color: #4c4555; }
 
         /* ---------- Hero ---------- */
         .hero {
@@ -84,11 +88,11 @@
         .hero::after {
             content: ""; position: absolute; inset: 0; z-index: -1;
             background:
-                linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 28%),
-                linear-gradient(0deg, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.55) 38%, rgba(0,0,0,0) 72%);
+                linear-gradient(180deg, rgba(38,32,45,0.55) 0%, rgba(38,32,45,0) 28%),
+                linear-gradient(0deg, rgba(38,32,45,0.88) 0%, rgba(38,32,45,0.55) 38%, rgba(38,32,45,0) 72%);
         }
         .hero-copy { padding-bottom: max(64px, env(safe-area-inset-bottom)); width: 100%; }
-        .eyebrow { font-size: 1.05rem; font-weight: 600; color: var(--accent); letter-spacing: -0.01em; margin-bottom: 10px; }
+        .eyebrow { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: 1.35rem; color: var(--accent); letter-spacing: 0.12em; margin-bottom: 10px; }
         .hero h1 {
             font-size: clamp(3.4rem, 11vw, 8.5rem); font-weight: 800; letter-spacing: -0.045em; line-height: 0.95;
         }
@@ -96,25 +100,47 @@
         .hero-meta { margin-top: 14px; font-size: 1rem; color: var(--text-dim); }
         .cta-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; align-items: center; }
 
+        /* ---------- Official banner (opens the page) ----------
+           Wide screens show the banner itself (img/theme/banner.webp). Narrow and tall screens
+           get the same pieces, taken from the banner, stacked so the small print stays readable. */
+        .banner { position: relative; min-height: 100vh; min-height: 100svh; overflow: hidden; isolation: isolate; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(var(--nav-h) + 24px) 26px 40px; text-align: center; }
+        .banner .leaf { position: absolute; top: 0; height: 100%; width: auto; max-width: none; z-index: -1; }
+        .banner .leaf.l { left: 0; } .banner .leaf.r { right: 0; }
+        .banner .full { display: none; }
+        .banner .mark { width: min(100%, 560px); height: auto; }
+        .banner .facts-row { width: min(100%, 560px); margin-top: 34px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px 16px; font-family: var(--caps); font-size: clamp(1.35rem, 5.6vw, 1.9rem); line-height: 1.25; letter-spacing: 0.12em; text-transform: uppercase; }
+        .banner .facts-row > :first-child { text-align: left; } .banner .facts-row > :nth-child(2) { text-align: right; }
+        .banner .facts-row .org { grid-column: 1 / -1; font-size: 1.05rem; letter-spacing: 0.08em; } .banner .facts-row .org img { width: 104px; height: auto; margin: 0 auto 6px; }
+        .banner .cta-row { justify-content: center; margin-top: 34px; width: min(100%, 560px); }
+        .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        @media (max-width: 899px) { .banner .leaf.l { left: -34vw; } .banner .leaf.r { right: -34vw; } }
+        @media (min-width: 900px) and (min-aspect-ratio: 3/2) {
+            .banner { justify-content: flex-end; padding-bottom: max(4.5vh, 28px); min-height: min(100vh, 72vw); min-height: min(100svh, 72vw); }
+            .banner .leaf, .banner .mark, .banner .facts-row { display: none; }
+            .banner .full { display: block; position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 49% 50%; }
+        }
+
         /* ---------- Slat shutter hero ----------
            Line-for-line port of the 21st.dev SlatShutterHero React component (motion/react)
            to plain CSS + JS. Cover = img/meals-team.jpg cut into 8 vertical slats; on scroll
            the slats slide up/down (alternating) from the centre outwards, revealing
            img/prayer.jpg, and the two-line headline swaps. */
-        .shutter { position: relative; width: 100%; background: #000; height: 300vh; height: 300svh; }   /* length = 3 */
+        .shutter { position: relative; width: 100%; background: #4c4555; height: 300vh; height: 300svh; }   /* length = 3 */
         .shutter-stage { position: sticky; top: 0; width: 100%; height: 100vh; height: 100svh; overflow: hidden; }
         .shutter-reveal { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform; transform: scale(1.18); }
         .shutter-slats { position: absolute; inset: 0; display: flex; }
         .slat { position: relative; height: 100%; overflow: hidden; will-change: transform; }
         .slat-img { position: absolute; top: 0; bottom: 0; background-size: cover; background-position: center; background-image: url('/img/meals-team.jpg'); }
-        .shutter-shade { position: absolute; inset: 0; background: #000; opacity: 0.45; pointer-events: none; }
+        .shutter-shade { position: absolute; inset: 0; background: #1f1a25; opacity: 0.45; pointer-events: none; }
         .shutter-grad { position: absolute; left: 0; right: 0; bottom: 0; height: 66.6667%; pointer-events: none;
-            background: linear-gradient(to top, rgba(0,0,0,0.65), rgba(0,0,0,0.25), rgba(0,0,0,0)); }
+            background: linear-gradient(to top, rgba(38,32,45,0.65), rgba(38,32,45,0.25), rgba(38,32,45,0)); }
         .shutter-copy { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding: 24px; }
+        .shutter-copy::before { content: ""; position: absolute; inset: -90px 0 0; background: linear-gradient(to top, rgba(38,32,45,0.88), rgba(38,32,45,0.55) 55%, rgba(38,32,45,0)); }
+        .shutter-copy > * { position: relative; }
         .shutter-copy .copy-main { min-width: 0; }
-        .shutter-logo { width: clamp(96px, 11vw, 150px); height: auto; margin-bottom: 18px; filter: drop-shadow(0 2px 12px rgba(0,0,0,0.45)); }
-        .shutter-kicker { margin-bottom: 16px; font-size: 15px; color: rgba(255,255,255,0.8); }
-        .shutter-title { font-size: clamp(40px, 5.6vw, 84px); font-weight: 400; line-height: 1.02; letter-spacing: -0.035em; color: #fff; }
+        .shutter-logo { width: clamp(96px, 11vw, 150px); height: auto; margin-bottom: 18px; filter: drop-shadow(0 2px 12px rgba(38,32,45,0.45)); }
+        .shutter-kicker { margin-bottom: 12px; font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: 1.3rem; letter-spacing: 0.12em; color: var(--accent); }
+        .shutter-title { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: clamp(54px, 7.6vw, 116px); line-height: 0.98; letter-spacing: 0.01em; color: #fff; }
         .shutter-title .line { display: block; overflow: hidden; padding-bottom: 0.08em; }
         .shutter-title .line-in { display: block; transform: translateY(0%); }
         .shutter-caption { display: none; max-width: 28ch; text-align: right; font-size: 15px; line-height: 1.375; color: rgba(255,255,255,0.85); opacity: 0; }
@@ -145,15 +171,15 @@
         .tile {
             position: relative; overflow: hidden; border-radius: var(--radius); min-height: 520px; isolation: isolate;
             display: flex; flex-direction: column; justify-content: flex-start; padding: 40px;
-            background: #111;
+            background: #3a3342;
         }
         .tile img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
         .tile:hover img { transform: scale(1.04); }
-        .tile::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.0) 55%); }
+        .tile::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(38,32,45,0.62) 0%, rgba(38,32,45,0.0) 55%); }
         .tile.bottom { justify-content: flex-end; }
-        .tile.bottom::after { background: linear-gradient(0deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0) 60%); }
-        .tile .kicker { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255,255,255,0.75); margin-bottom: 8px; }
-        .tile h3 { font-size: clamp(1.8rem, 3.4vw, 2.8rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; max-width: 14ch; }
+        .tile.bottom::after { background: linear-gradient(0deg, rgba(38,32,45,0.78) 0%, rgba(38,32,45,0) 60%); }
+        .tile .kicker { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: 1.15rem; letter-spacing: 0.12em; color: #ffd08a; margin-bottom: 6px; }
+        .tile h3 { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: clamp(2.3rem, 4.2vw, 3.5rem); letter-spacing: 0.015em; line-height: 1; max-width: 15ch; }
         .tile p { margin-top: 10px; font-size: 1.1rem; max-width: 28ch; color: rgba(255,255,255,0.85); font-weight: 500; letter-spacing: -0.01em; }
         .t-wide { grid-column: span 7; }
         .t-narrow { grid-column: span 5; }
@@ -161,29 +187,29 @@
 
         /* ---------- Facts ---------- */
         .facts { background: var(--bg-light); color: var(--ink); padding: 110px 0; }
-        .facts h2, .light h2 { font-size: clamp(2rem, 4.4vw, 3.4rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.06; }
-        .facts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 56px; border-top: 1px solid rgba(0,0,0,0.12); }
+        .facts h2, .light h2 { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: clamp(2.7rem, 5.6vw, 4.6rem); letter-spacing: 0.02em; line-height: 1; }
+        .facts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 56px; border-top: 1px solid rgba(38,32,45,0.12); }
         .fact { padding: 28px 28px 8px 0; }
-        .fact + .fact { padding-left: 28px; border-left: 1px solid rgba(0,0,0,0.12); }
-        .fact .k { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-dim); }
-        .fact .v { font-size: clamp(1.5rem, 2.8vw, 2.2rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.12; margin-top: 8px; }
+        .fact + .fact { padding-left: 28px; border-left: 1px solid rgba(38,32,45,0.12); }
+        .fact .k { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: 1.1rem; letter-spacing: 0.12em; color: var(--ink-dim); }
+        .fact .v { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: clamp(2rem, 3.4vw, 2.8rem); letter-spacing: 0.02em; line-height: 1.05; margin-top: 6px; color: #4c4555; }
         .fact .s { margin-top: 8px; color: var(--ink-dim); font-size: 1rem; }
         .countdown { display: flex; gap: 34px; margin-top: 56px; }
         .countdown div { min-width: 70px; }
-        .countdown b { display: block; font-size: clamp(2.6rem, 6vw, 4.6rem); font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
-        .countdown span { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-dim); }
+        .countdown b { display: block; font-family: var(--caps); font-size: clamp(3.2rem, 7vw, 5.6rem); font-weight: 400; letter-spacing: 0.01em; line-height: 0.95; color: #4c4555; font-variant-numeric: tabular-nums; }
+        .countdown span { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: 1.1rem; letter-spacing: 0.12em; color: var(--ink-dim); }
         [hidden] { display: none !important; }
 
         /* ---------- Theme / verse ---------- */
-        .theme { background: var(--bg-soft); padding: 150px 0; text-align: center; }
+        .theme { background: url(/img/theme/leaves-left.webp) left center / auto 100% no-repeat, url(/img/theme/leaves-right.webp) right center / auto 100% no-repeat, var(--bg); padding: 140px 0; text-align: center; }
         .theme .eyebrow { margin-bottom: 18px; }
-        .theme h2 { font-size: clamp(2.8rem, 9vw, 7rem); font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; }
-        .theme blockquote { font-size: clamp(1.15rem, 2.2vw, 1.6rem); font-weight: 500; letter-spacing: -0.015em; line-height: 1.4; color: var(--text-dim); max-width: 36ch; margin: 36px auto 0; }
-        .theme cite { display: block; margin-top: 16px; font-style: normal; font-weight: 600; color: var(--accent); font-size: 1rem; }
+        .theme h2 img { width: min(100%, 620px); height: auto; margin: 0 auto; }
+        .theme blockquote { font-size: clamp(1.15rem, 2.2vw, 1.6rem); font-weight: 500; letter-spacing: -0.015em; line-height: 1.4; color: var(--text-dim); max-width: 36ch; margin: 44px auto 0; }
+        .theme cite { display: block; margin-top: 18px; font-style: normal; font-family: var(--caps); font-weight: 400; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); font-size: 1.35rem; }
 
         /* ---------- Gallery carousel ---------- */
         .gallery { background: var(--bg); padding: 110px 0 120px; overflow: hidden; }
-        .gallery h2 { font-size: clamp(2rem, 4.4vw, 3.4rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.06; }
+        .gallery h2 { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: clamp(2.7rem, 5.6vw, 4.6rem); letter-spacing: 0.02em; line-height: 1; }
         .gallery .lead { margin-top: 12px; color: var(--text-dim); font-size: 1.2rem; max-width: 34ch; }
         .rail {
             display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
@@ -191,10 +217,10 @@
             scroll-padding-left: max(22px, calc((100vw - 1120px) / 2 + 22px));
         }
         .rail::-webkit-scrollbar { display: none; }
-        .rail figure { flex: 0 0 min(78vw, 640px); scroll-snap-align: start; border-radius: var(--radius); overflow: hidden; position: relative; background: #111; }
+        .rail figure { flex: 0 0 min(78vw, 640px); scroll-snap-align: start; border-radius: var(--radius); overflow: hidden; position: relative; background: #3a3342; }
         .rail figure.tall { flex-basis: min(64vw, 440px); }
         .rail img { width: 100%; height: min(62vh, 520px); object-fit: cover; }
-        .rail figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 26px 22px; font-weight: 600; font-size: 1.05rem; letter-spacing: -0.01em; background: linear-gradient(0deg, rgba(0,0,0,0.7), rgba(0,0,0,0)); }
+        .rail figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 26px 22px; font-weight: 600; font-size: 1.05rem; letter-spacing: -0.01em; background: linear-gradient(0deg, rgba(38,32,45,0.7), rgba(38,32,45,0)); }
         .rail-ctl { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
         .rail-ctl button {
             width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
@@ -211,28 +237,29 @@
         /* ---------- Final CTA ---------- */
         .final { position: relative; isolation: isolate; text-align: center; padding: 180px 0; overflow: hidden; }
         .final img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
-        .final::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(0,0,0,0.62); }
-        .final h2 { font-size: clamp(2.6rem, 8vw, 6rem); font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; }
+        .final::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(38,32,45,0.62); }
+        .final h2 { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: clamp(3.4rem, 9.5vw, 7.6rem); letter-spacing: 0.015em; line-height: 0.96; }
         .final p { margin: 18px auto 0; max-width: 34ch; font-size: 1.3rem; color: rgba(255,255,255,0.85); font-weight: 500; letter-spacing: -0.01em; }
         .final .cta-row { justify-content: center; }
 
         /* ---------- Footer ---------- */
-        footer { background: var(--bg-light); color: var(--ink-dim); padding: 36px 0 44px; font-size: 0.75rem; line-height: 1.6; }
-        .foot-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 40px; padding-bottom: 28px; border-bottom: 1px solid rgba(0,0,0,0.14); }
-        footer h4 { color: var(--ink); font-size: 0.75rem; font-weight: 600; margin-bottom: 10px; }
-        footer a { display: block; color: var(--ink-dim); padding: 3px 0; }
-        footer a:hover { color: var(--ink); text-decoration: underline; }
+        footer { background: var(--deep); color: var(--text-dim); padding: 44px 0 44px; font-size: 0.82rem; line-height: 1.6; }
+        .foot-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 40px; padding-bottom: 28px; border-bottom: 1px solid rgba(255,255,255,0.16); }
+        footer h4 { color: var(--accent); font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: 1.15rem; letter-spacing: 0.1em; margin-bottom: 8px; }
+        footer a { display: block; color: var(--text-dim); padding: 3px 0; }
+        footer a:hover { color: #fff; text-decoration: underline; }
+        .foot-logo { width: 132px; height: auto; margin-bottom: 26px; }
         .foot-bottom { padding-top: 18px; display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
         .foot-bottom a { display: inline; }
 
         /* ---------- Logo ---------- */
         .brand img { height: 26px; width: auto; display: block; }
-        .hero-logo { width: clamp(120px, 16vw, 190px); height: auto; margin-bottom: 22px; filter: drop-shadow(0 2px 12px rgba(0,0,0,0.45)); }
+        .hero-logo { width: clamp(120px, 16vw, 190px); height: auto; margin-bottom: 22px; filter: drop-shadow(0 2px 12px rgba(38,32,45,0.45)); }
         .hero-tag { margin-top: 14px; font-size: clamp(1rem, 1.6vw, 1.25rem); font-weight: 600; letter-spacing: -0.01em; color: #fff; }
         .hero-meta { margin-top: 6px; }
 
         /* ---------- Countdown label ---------- */
-        .cd-label { margin-top: 48px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-dim); }
+        .cd-label { margin-top: 48px; font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: 1.1rem; letter-spacing: 0.12em; color: var(--ink-dim); }
         .cd-label + .countdown { margin-top: 12px; }
 
         /* ---------- Theme description ---------- */
@@ -241,11 +268,11 @@
 
         /* ---------- Video ---------- */
         .video { background: var(--bg-soft); padding: 120px 0; }
-        .video h2 { font-size: clamp(2rem, 4.4vw, 3.4rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.06; }
+        .video h2 { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: clamp(2.7rem, 5.6vw, 4.6rem); letter-spacing: 0.02em; line-height: 1; }
         .video .lead { margin-top: 12px; color: var(--text-dim); font-size: 1.2rem; max-width: 40ch; }
         .video-frame {
             position: relative; margin-top: 44px; border-radius: var(--radius); overflow: hidden;
-            background: #111; aspect-ratio: 16 / 9; box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+            background: #3a3342; aspect-ratio: 16 / 9; box-shadow: 0 30px 80px rgba(38,32,45,0.5);
         }
         .video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
         .video .fallback { margin-top: 16px; color: var(--text-dim); font-size: 0.9rem; }
@@ -254,7 +281,7 @@
         /* ---------- Quote over photo ---------- */
         .quote { position: relative; isolation: isolate; overflow: hidden; padding: 160px 0; }
         .quote img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 40% 50%; }
-        .quote::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.72) 55%, rgba(0,0,0,0.45) 100%); }
+        .quote::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(38,32,45,0.88) 0%, rgba(38,32,45,0.72) 55%, rgba(38,32,45,0.45) 100%); }
         .quote blockquote { font-size: clamp(1.35rem, 2.8vw, 2.2rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.35; max-width: 34ch; }
         .quote cite { display: block; margin-top: 22px; font-style: normal; font-weight: 600; color: var(--accent); font-size: 1rem; }
 
@@ -264,8 +291,8 @@
         /* ---------- Scroll motion (driven by JS; off for reduced motion) ---------- */
         .hero picture { position: absolute; inset: 0; z-index: -2; display: block; will-change: transform; transform-origin: 50% 40%; }
         .hero-copy { will-change: transform, opacity; }
-        [data-words] .w { color: rgba(245,245,247,0.24); transition: color .35s ease; }
-        [data-words] .w.lit { color: #f5f5f7; }
+        [data-words] .w { color: rgba(242,240,243,0.7); transition: color .35s ease; }
+        [data-words] .w.lit { color: #f2f0f3; }
         .tile img { transform: scale(1.06); will-change: transform; transition: none; }
         .tile:hover img { transform: scale(1.06); }
         .video-frame { transform-origin: 50% 0; will-change: transform; }
@@ -273,7 +300,7 @@
 
         /* ---------- Serve with us ---------- */
         .serve { background: var(--bg-soft); padding: 120px 0; }
-        .serve h2 { font-size: clamp(2rem, 4.4vw, 3.4rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.06; }
+        .serve h2 { font-family: var(--caps); font-weight: 400; text-transform: uppercase; font-size: clamp(2.7rem, 5.6vw, 4.6rem); letter-spacing: 0.02em; line-height: 1; }
         .serve .lead { margin-top: 12px; color: var(--text-dim); font-size: 1.2rem; max-width: 44ch; }
 
         /* ---------- Reveal ---------- */
@@ -288,14 +315,14 @@
             .tile { min-height: 440px; padding: 30px; }
             .facts-grid, .about-grid { grid-template-columns: 1fr; gap: 0; }
             .about-grid { gap: 40px; }
-            .fact, .fact + .fact { padding: 24px 0; border-left: 0; border-bottom: 1px solid rgba(0,0,0,0.12); }
+            .fact, .fact + .fact { padding: 24px 0; border-left: 0; border-bottom: 1px solid rgba(38,32,45,0.12); }
             .foot-grid { grid-template-columns: 1fr; gap: 28px; }
             .statement { padding: 96px 0 80px; }
-            .theme { padding: 100px 0; }
+            .theme { padding: 90px 0; background: url(/img/theme/leaves-left.webp) -170px center / auto 100% no-repeat, url(/img/theme/leaves-right.webp) calc(100% + 170px) center / auto 100% no-repeat, var(--bg); }
             .final { padding: 120px 0; }
             .video { padding: 90px 0; }
             .quote { padding: 110px 0; }
-            .quote::after { background: rgba(0,0,0,0.78); }
+            .quote::after { background: rgba(38,32,45,0.78); }
             .serve { padding: 90px 0; }
             .pill { font-size: 1rem; }
         }
@@ -305,8 +332,8 @@
             .rail img { height: 54vh; }
             .countdown { gap: 0; justify-content: space-between; }
             .countdown div { min-width: 0; }
-            .countdown b { font-size: 2.4rem; }
-            .countdown span { font-size: 0.68rem; }
+            .countdown b { font-size: 3.1rem; }
+            .countdown span { font-size: 0.95rem; }
         }
         @media (prefers-reduced-motion: reduce) {
             html { scroll-behavior: auto; }
@@ -324,14 +351,14 @@
      EVERYTHING EDITABLE ABOUT THE 2027 EVENT LIVES IN THIS BLOCK.
      Empty values show "To be announced" and hide the countdown.
      ============================================================ -->
-<script src="/registration-switch.js?v=3"></script>
+<script src="/registration-switch.js?v=4"></script>
 <script>
     var PYC = {
         year: '2027',
-        theme: '',        // the official theme. Empty shows "To be announced."
-        themeText: '',    // a sentence or two about the theme
-        verse: '',        // theme verse, without quote marks
-        verseRef: '',     // e.g. 'John 15:4'
+        theme: 'Abide',
+        themeText: 'Join us as we learn what it means to abide in Christ — to stay connected to the Vine, draw our life from Him, and bear fruit that lasts. This year’s theme calls us away from striving on our own and into a daily, living relationship with Jesus, where everything we do flows from Him.',
+        verse: 'Abide in me, and I in you. As the branch cannot bear fruit of itself, except it abide in the vine; no more can ye, except ye abide in me.',
+        verseRef: 'John 15:4',     // KJV
         dates: 'June 2–6, 2027',
         city: 'Davao, Mindanao',
         venue: '',        // the exact venue. Empty shows the city and "will be announced soon".
@@ -358,6 +385,23 @@
 </header>
 
 <main id="top">
+    <!-- Official PYC 2027 banner -->
+    <section class="banner" aria-label="PYC 2027: Abide">
+        <img class="full" src="/img/theme/banner.webp" width="2400" height="1067" alt="Continually abiding. Abide. John 15:4. June 2 to 6, 2027. Philippine Youth for Christ. Davao, Mindanao.">
+        <img class="leaf l" src="/img/theme/leaves-left.webp" alt=""><img class="leaf r" src="/img/theme/leaves-right.webp" alt="">
+        <h1 class="vh">PYC 2027: Abide</h1>
+        <img class="mark" src="/img/theme/abide.webp" width="1000" height="427" alt="Abide, with the words continually abiding and a lit candle for the letter i">
+        <div class="facts-row">
+            <div>John 15:4<br>June 2&ndash;6, 2027</div>
+            <div>Davao<br>Mindanao</div>
+            <div class="org"><img src="/img/pyc-logo.png" alt="">Philippine Youth for Christ</div>
+        </div>
+        <div class="cta-row">
+            <a class="pill" href="/register-v2" data-register>Register now</a>
+            <a class="pill ghost" href="#experience">See what to expect</a>
+        </div>
+    </section>
+
     <!-- Hero: SlatShutterHero (props live in the SHUTTER block in the script below) -->
     <section class="shutter" id="hero">
         <div class="shutter-stage">
@@ -367,13 +411,8 @@
             <div class="shutter-grad"></div>
             <div class="shutter-copy">
                 <div class="copy-main">
-                    <img class="shutter-logo" src="/img/pyc-logo.png" alt="Philippine Youth for Christ logo">
-                    <p class="shutter-kicker" id="shutterKicker">June 2–6, 2027 · Davao, Mindanao</p>
-                    <h1 class="shutter-title" id="shutterTitle"><span class="line"><span class="line-in">PYC 2027</span></span><span class="line"><span class="line-in">is coming.</span></span></h1>
-                    <div class="cta-row">
-                        <a class="pill" href="/register-v2" data-register>Register now</a>
-                        <a class="pill ghost" href="#experience">See what to expect</a>
-                    </div>
+                    <p class="shutter-kicker" id="shutterKicker">John 15:4</p>
+                    <h2 class="shutter-title" id="shutterTitle"><span class="line"><span class="line-in">Abide in me,</span></span><span class="line"><span class="line-in">and I in you.</span></span></h2>
                 </div>
                 <p class="shutter-caption" id="shutterCaption">Five days of worship, the Word, and a generation that shows up for each other.</p>
             </div>
@@ -456,9 +495,9 @@
     <section class="theme" id="theme">
         <div class="wrap">
             <p class="eyebrow rv">The 2027 theme</p>
-            <h2 class="rv d1" data-cfg="theme">To be announced.</h2>
+            <h2 class="rv d1"><img src="/img/theme/abide.webp" width="1000" height="427" alt="Abide" loading="lazy"></h2>
             <blockquote class="rv d2" data-verse hidden></blockquote>
-            <p class="theme-desc rv" data-cfg="themeText">The official theme for PYC 2027 will be announced soon. Follow us on <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" target="_blank" rel="noopener">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" target="_blank" rel="noopener">Instagram</a> for updates.</p>
+            <p class="theme-desc rv" data-cfg="themeText">Join us as we learn what it means to abide in Christ.</p>
         </div>
     </section>
 
@@ -549,13 +588,14 @@
             <div class="cta-row rv d2">
                 <a class="pill" href="/register-v2" data-register>Register now</a>
             </div>
-            <p class="rv d2" style="font-size:1rem;margin-top:26px;color:rgba(255,255,255,0.7);">Have questions? <a href="#contact" style="text-decoration:underline;">Contact us through social media!</a></p>
+            <p class="rv d2" style="font-size:1rem;margin-top:26px;color:rgba(255,255,255,0.82);">Have questions? <a href="#contact" style="text-decoration:underline;">Contact us through social media!</a></p>
         </div>
     </section>
 </main>
 
 <footer id="contact">
     <div class="wrap">
+        <img class="foot-logo" src="/img/pyc-logo.png" alt="Philippine Youth for Christ logo" loading="lazy">
         <div class="foot-grid">
             <div>
                 <h4>The Spirit of PYC</h4>
@@ -610,7 +650,7 @@
     } else {
         document.querySelectorAll('.pill[data-register]:not(.sm)').forEach(function (a) { a.textContent = 'Registration opens soon'; });
     }
-    if (PYC.theme) { set('theme', PYC.theme + '.'); set('themeText', PYC.themeText); }
+    if (PYC.theme) { set('themeText', PYC.themeText); }
     if (PYC.dates) set('dates', PYC.dates);
     if (PYC.venue) { set('venue', PYC.venue); set('venueSub', PYC.city); }
     if (PYC.verse) {
@@ -679,9 +719,9 @@
     var SHUTTER = {
         coverSrc: '/img/meals-team.jpg',
         revealSrc: '/img/prayer.jpg',
-        kicker: 'June 2–6, 2027 · Davao, Mindanao',
-        coverTitle: ['PYC 2027', 'is coming.'],
-        revealTitle: ['Save the date.', 'Join us in Davao.'],
+        kicker: 'John 15:4',
+        coverTitle: ['Abide in me,', 'and I in you.'],
+        revealTitle: ['Hundreds of voices.', 'One Vine.'],
         caption: 'Five days of worship, the Word, and a generation that shows up for each other.',
         slats: 8
     };

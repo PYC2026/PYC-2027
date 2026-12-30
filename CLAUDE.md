@@ -14,7 +14,7 @@ A full-stack conference registration, payment, accommodation, and check-in syste
 - **Event:** PYC 2027 — "Abide" (John 15:4, KJV on the site)
 - **Dates:** June 2–6, 2027 · opening night 6:00 PM Philippine Time
 - **Venue:** Davao, Mindanao; exact venue to be announced (Dec 26, 2026)
-- **Theme:** no official theme or banner yet (Dec 26, 2026): shown as to be announced. "Abide" / John 15:4 below is the earlier placeholder
+- **Theme:** official banner received Dec 30, 2026: "Abide" (continually abiding), John 15:4. The site uses its pieces from `public/img/theme/`
 - (Previous: PYC 2026 — "Above and Beyond", June 3–7, 2026, Mountain View College)
 - **Audience:** SDA youth and young adults
 - **Public site:** https://philippineyouthforchrist.org
@@ -137,26 +137,30 @@ raise risks *before* proceeding rather than correcting afterward.
 
 ## 4. DESIGN / THEME
 
-**2027 theme (current):** Apple-developer-style. Black background, system font stack
-(SF Pro on Apple devices, Inter fallback), large tight headlines, full-bleed photos with
-text on top, pill buttons. Source of truth: `public/index.html` (the 2027 landing page, formerly home-v2) +
-**`public/theme-2027.css`**.
+**2027 theme (current): taken from the official "Abide" banner (Dec 30, 2026).** Dusty plum
+background, off-white text, the candle flame as the only accent, titles and small labels in Bebas
+Neue caps (the banner's small lettering), body text in the system font stack (Inter fallback),
+pill buttons, full-bleed photos. Source of truth: `public/index.html` + **`public/theme-2027.css`**.
 
-**Accent colours (developer decision):**
-- Landing page (`index.html`) keeps the brighter gold `#d4a556`.
-- All app pages (registration, payment, accommodation, tenting, dashboards) use a muted
-  **sand** `#c9b897` (hover/light `#d9cbb0`, dark `#b5a27f`, rgba form `201,184,151`).
-  Headings are white and form labels soft grey; sand is only for buttons, borders, prices
-  and small highlights. Do NOT reintroduce gold text on these text-heavy pages.
+**Colours:** plum `#4c4555` (background) · deep plum `#3a3342` / `#2f2937` (cards, footer) · vine
+tone `#554e5d` · off-white `#f2f0f3` · flame `#f3a830` (landing page, notices, emails) · soft flame
+`#efb866` (hover `#f7d49b`, dark `#e0a04a`, rgba `239,184,102`) on the text-heavy app pages, for
+buttons, borders, prices and small highlights only. Do not put flame text on white: use plum there.
+
+**Banner pieces (`public/img/theme/`):** `banner.webp` (whole banner, shown first on the home page on
+wide screens), `abide.webp` (lettering, transparent), `leaves-left/right.webp` (page sides),
+`banner-email.jpg` (top of every email), `share.jpg` (link previews), `logo-plum.png` (logo in emails).
+`img/pyc-logo.png` is the white transparent logo. On phones and tall screens the home page stacks the
+same pieces, because the banner's small print is unreadable when the whole picture is shrunk.
+
 - Status colours (green paid, red rejected, orange pending) are unchanged.
 
 - `theme-2027.css` is linked as the LAST stylesheet on every app page (one `<link>` line
   just before `</head>`, or before `<body>` in register.html, which has no `</head>`). It
-  re-maps `--primary-navy`/`--secondary-gold`, forces the black background, hides the old
+  re-maps `--primary-navy`/`--secondary-gold`, forces the plum background, hides the old
   starfield, swaps every font to the system stack, and restyles former Bebas Neue headings.
   **New pages: add that one `<link>` line last in `<head>`.**
-- The old navy literals in pages were swapped to neutrals (`#1a2332`→`#1c1c1e`,
-  `#0f1419`→`#000`, `#2a3f5f`→`#2c2c2e`, matching `rgba()` forms).
+- Old navy and black literals in pages are plum shades now (`#2f2937` surface, `#3d3646` raised, `#4c4555` page).
 - Photos live in `public/img/` (meals-team, prayer, worship, community, notes, delegates, session, media-team, sabbath) and are the developer's
   ORIGINAL uploads, byte-for-byte (2576px, q95). Do NOT downscale/recompress them or add
   small mobile copies — the developer wants full-res photos on every device. Netlify image
