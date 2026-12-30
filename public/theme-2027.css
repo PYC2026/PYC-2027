@@ -4,37 +4,46 @@
    page's own 2026 styles without touching page logic. To retheme the whole site,
    change the tokens below.
 
-   Accent on app pages is a muted SAND (#c9b897), deliberately softer than the
-   landing page gold (#d4a556): these pages are text-heavy, so headings and labels
-   are white/grey and sand is kept for buttons, borders and small highlights.
+   The colours come from the official "Abide" banner: dusty plum background, off-white
+   lettering, and the candle flame as the one accent. App pages use a softer flame
+   (#efb866) than the landing page (#f3a830): these pages are text-heavy, so headings and
+   labels are off-white and the flame is kept for buttons, borders and small highlights.
    ========================================================================== */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
-    --pyc-bg: #000000;
-    --pyc-surface: #1c1c1e;
-    --pyc-surface-2: #2c2c2e;
+    --pyc-bg: #4c4555;
+    --pyc-surface: #2f2937;
+    --pyc-surface-2: #3d3646;
     --pyc-line: rgba(255, 255, 255, 0.14);
-    --pyc-text: #f5f5f7;
-    --pyc-text-dim: rgba(245, 245, 247, 0.68);
-    --pyc-accent: #c9b897;          /* sand: soft accent for text-heavy pages */
-    --pyc-accent-strong: #d9cbb0;   /* hover / lighter sand */
+    --pyc-text: #f2f0f3;
+    --pyc-text-dim: rgba(242,240,243, 0.8);
+    --pyc-accent: #efb866;          /* soft candle flame, for text-heavy pages */
+    --pyc-accent-strong: #f7d49b;   /* hover / lighter flame */
+    --pyc-caps: "Bebas Neue", "Arial Narrow", Impact, sans-serif;   /* the banner's small lettering */
     --pyc-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
     /* Re-map the 2026 page variables onto the new palette */
-    --primary-navy: #1c1c1e !important;
-    --secondary-gold: #c9b897 !important;   /* was the 2026 gold #d4a556 */
-    --text-light: #f5f5f7 !important;
-    --light: #f5f5f7 !important;
+    --primary-navy: #2f2937 !important;
+    --secondary-gold: #efb866 !important;
+    --text-light: #f2f0f3 !important;
+    --light: #f2f0f3 !important;
 }
 
-/* ---- Page background: plain black instead of the navy gradient + stars ---- */
+/* ---- Page background: the banner's plum, with its vines at the sides on wide screens ---- */
 html { background: var(--pyc-bg); }
 body {
     background: var(--pyc-bg) !important;
     background-attachment: scroll !important;
     color: var(--pyc-text);
     -webkit-font-smoothing: antialiased;
+}
+@media (min-width: 1100px) {
+    html {
+        background: url(/img/theme/leaves-left.webp) left top / auto 100vh no-repeat fixed,
+                    url(/img/theme/leaves-right.webp) right top / auto 100vh no-repeat fixed, var(--pyc-bg);
+    }
+    body { background: transparent !important; }
 }
 .stars, #stars, .star, .shooting-star { display: none !important; }
 
@@ -43,8 +52,7 @@ body, body *:not([class*="fa-"]):not(.material-icons) {
     font-family: var(--pyc-font) !important;
 }
 
-/* Elements that used Bebas Neue (condensed caps display face): give them the
-   new bold, tightly-tracked headline treatment instead. */
+/* Headlines: bold and tight. The page's own title and h2s use the banner's caps, below. */
 h1, h2,
 .section-header, .section-title, .page-header h1, .header h1, .dash-header h1,
 .dashboard-header h1, .login-box h1, .login-container h1, .login-title,
@@ -78,15 +86,27 @@ input[type="number"]:focus, input[type="password"]:focus, input[type="search"]:f
 select:focus, textarea:focus {
     outline: none;
     border-color: var(--pyc-accent);
-    box-shadow: 0 0 0 3px rgba(201, 184, 151, 0.25);
+    box-shadow: 0 0 0 3px rgba(239,184,102, 0.25);
 }
 select option { background: var(--pyc-surface); color: var(--pyc-text); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--pyc-accent); }
 
-/* ---- Links & selection ---- */
-::selection { background: rgba(201, 184, 151, 0.35); }
+/* ---- Titles in the banner's condensed caps ---- */
+html body h1:not([class*="fa-"]):not(.material-icons),
+html body h2:not([class*="fa-"]):not(.material-icons),
+html body .login-title:not([class*="fa-"]):not(.material-icons),
+html body .dash-header h1:not([class*="fa-"]):not(.material-icons) {
+    font-family: var(--pyc-caps) !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.03em !important;
+    line-height: 1.05;
+    text-transform: uppercase;
+}
 
-/* ---- Calm text colours: headings white, labels soft grey (no gold text walls) ---- */
+/* ---- Links & selection ---- */
+::selection { background: rgba(239,184,102, 0.35); }
+
+/* ---- Calm text colours: headings white, labels soft grey (no accent-coloured text walls) ---- */
 h1, h2, h3,
 .section-header, .section-title, .page-header h1, .header h1, .dash-header h1,
 .dashboard-header h1, .login-box h1, .login-container h1, .login-title,

@@ -39,13 +39,13 @@
     o.setAttribute('role', 'dialog');
     o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;';
     o.innerHTML =
-      '<div style="color:#c9b897;font-weight:700;font-size:1.1rem;margin-bottom:12px;text-align:center;"></div>' +
-      '<div style="position:relative;width:100%;max-width:480px;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#000;">' +
+      '<div style="color:#efb866;font-weight:700;font-size:1.1rem;margin-bottom:12px;text-align:center;"></div>' +
+      '<div style="position:relative;width:100%;max-width:480px;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#4c4555;">' +
         '<video playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>' +
-        '<div style="position:absolute;inset:15%;border:3px solid rgba(201,184,151,0.9);border-radius:12px;pointer-events:none;"></div>' +
+        '<div style="position:absolute;inset:15%;border:3px solid rgba(239,184,102,0.9);border-radius:12px;pointer-events:none;"></div>' +
       '</div>' +
-      '<div data-msg style="white-space:pre-line;color:#f5f5f5;margin-top:12px;min-height:1.4em;text-align:center;font-size:0.95rem;">Starting camera…</div>' +
-      '<button type="button" data-close style="margin-top:14px;min-height:50px;padding:12px 28px;border-radius:10px;border:1px solid rgba(201,184,151,0.5);background:rgba(201,184,151,0.15);color:#c9b897;font-weight:700;font-size:1rem;cursor:pointer;">Close</button>';
+      '<div data-msg style="white-space:pre-line;color:#f2f0f3;margin-top:12px;min-height:1.4em;text-align:center;font-size:0.95rem;">Starting camera…</div>' +
+      '<button type="button" data-close style="margin-top:14px;min-height:50px;padding:12px 28px;border-radius:10px;border:1px solid rgba(239,184,102,0.5);background:rgba(239,184,102,0.15);color:#efb866;font-weight:700;font-size:1rem;cursor:pointer;">Close</button>';
     o.firstChild.textContent = title || 'Scan QR code';
     document.body.appendChild(o);
     return o;
@@ -55,7 +55,7 @@
     if (!state) return;
     var el = state.overlay.querySelector('[data-msg]');
     el.textContent = text;
-    el.style.color = color || '#f5f5f5';
+    el.style.color = color || '#f2f0f3';
   }
 
   function close() {

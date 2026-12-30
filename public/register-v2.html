@@ -1,21 +1,21 @@
 <!DOCTYPE html>
 <html lang="en" data-hold="registration">
 <head>
-    <script src="/registration-switch.js?v=3"></script>
+    <script src="/registration-switch.js?v=4"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register — PYC 2027</title>
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
-            --primary-navy: #1c1c1e;
-            --secondary-gold: #c9b897;
-            --light: #f5f5f5;
+            --primary-navy: #2f2937;
+            --secondary-gold: #efb866;
+            --light: #f2f0f3;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Montserrat', sans-serif;
-            background: linear-gradient(135deg, #000000 0%, #1c1c1e 50%, #2c2c2e 100%);
+            background: linear-gradient(135deg, #4c4555 0%, #2f2937 50%, #3d3646 100%);
             background-attachment: fixed;
             color: var(--light);
             min-height: 100vh;
@@ -30,9 +30,9 @@
         .topbar {
             position: sticky; top: 0; z-index: 50;
             margin: -20px -12px 0; padding: 0 12px;
-            background: rgba(0, 0, 0,0.92);
+            background: rgba(38,32,45,0.92);
             backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-            border-bottom: 1px solid rgba(201, 184, 151,0.2);
+            border-bottom: 1px solid rgba(239,184,102,0.2);
         }
         .topbar-inner {
             max-width: 640px; margin: 0 auto; min-height: 48px;
@@ -56,44 +56,44 @@
             position: relative; display: flex; align-items: center; gap: 14px;
             padding: 16px; min-height: 56px; border-radius: 12px; cursor: pointer;
             background: rgba(255,255,255,0.04);
-            border: 1.5px solid rgba(201, 184, 151,0.25);
+            border: 1.5px solid rgba(239,184,102,0.25);
             transition: border-color .15s, background .15s;
         }
         .form-group label.opt-card { display: flex; margin-bottom: 0; font-size: 1rem; }
         .opt-body { flex: 1; }
         .opt-card input { position: absolute; opacity: 0; pointer-events: none; }
-        .opt-card.selected { border-color: var(--secondary-gold); background: rgba(201, 184, 151,0.12); }
+        .opt-card.selected { border-color: var(--secondary-gold); background: rgba(239,184,102,0.12); }
         .opt-title { font-weight: 600; }
-        .opt-desc { font-size: 0.8rem; color: rgba(245,245,245,0.6); }
+        .opt-desc { font-size: 0.8rem; color: rgba(242,240,243,0.76); }
         .opt-price { margin-left: auto; font-weight: 700; color: var(--secondary-gold); white-space: nowrap; }
-        .opt-price s { color: rgba(245,245,245,0.45); font-weight: 400; font-size: 0.8rem; margin-right: 6px; }
+        .opt-price s { color: rgba(242,240,243,0.7); font-weight: 400; font-size: 0.8rem; margin-right: 6px; }
 
         /* Sticky running total (Step 1 only) */
         .total-bar {
             position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
             display: none; align-items: center; justify-content: space-between;
             padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
-            background: rgba(0, 0, 0,0.95); border-top: 1px solid rgba(201, 184, 151,0.35);
+            background: rgba(38,32,45,0.95); border-top: 1px solid rgba(239,184,102,0.35);
         }
         .total-bar.show { display: flex; }
         .total-bar > * { max-width: 600px; }
-        .total-label { font-weight: 600; color: rgba(245,245,245,0.75); }
+        .total-label { font-weight: 600; color: rgba(242,240,243,0.82); }
         .total-amount { font-family: 'Bebas Neue', sans-serif; font-size: 1.7rem; letter-spacing: 1px; color: var(--secondary-gold); }
 
         /* Custom modal (iPad Safari: never use native alert/confirm) */
         .modal-backdrop {
             position: fixed; inset: 0; z-index: 100; display: none;
             align-items: center; justify-content: center; padding: 20px;
-            background: rgba(0,0,0,0.65);
+            background: rgba(38,32,45,0.65);
         }
         .modal-backdrop.show { display: flex; }
         .modal-box {
             max-width: 420px; width: 100%; padding: 24px 20px;
-            background: var(--primary-navy); border: 1px solid rgba(201, 184, 151,0.35);
+            background: var(--primary-navy); border: 1px solid rgba(239,184,102,0.35);
             border-radius: 14px;
         }
         .modal-box h3 { font-family: 'Bebas Neue', sans-serif; letter-spacing: 1px; color: var(--secondary-gold); font-size: 1.5rem; margin-bottom: 8px; }
-        .modal-box p { font-size: 0.92rem; line-height: 1.5; color: rgba(245,245,245,0.85); }
+        .modal-box p { font-size: 0.92rem; line-height: 1.5; color: rgba(242,240,243,0.85); }
 
         .header { text-align: center; padding: 24px 0 16px; }
         .header h1 {
@@ -103,7 +103,7 @@
             letter-spacing: 2px;
             line-height: 1.05;
         }
-        .header p { color: rgba(245,245,245,0.7); font-size: 0.9rem; margin-top: 6px; }
+        .header p { color: rgba(242,240,243,0.82); font-size: 0.9rem; margin-top: 6px; }
 
         /* Progress steps */
         .progress {
@@ -117,7 +117,7 @@
             position: absolute;
             top: 18px; left: 8%; right: 8%;
             height: 2px;
-            background: rgba(201, 184, 151,0.2);
+            background: rgba(239,184,102,0.2);
             z-index: 0;
         }
         .progress-step {
@@ -127,9 +127,9 @@
         .progress-dot {
             width: 38px; height: 38px; border-radius: 50%;
             background: var(--primary-navy);
-            border: 2px solid rgba(201, 184, 151,0.3);
+            border: 2px solid rgba(239,184,102,0.3);
             display: flex; align-items: center; justify-content: center;
-            font-weight: 700; color: rgba(245,245,245,0.5);
+            font-weight: 700; color: rgba(242,240,243,0.7);
             font-size: 0.95rem; transition: all 0.3s;
         }
         .progress-step.active .progress-dot {
@@ -139,13 +139,13 @@
         .progress-step.done .progress-dot {
             background: #27ae60; color: #fff; border-color: #27ae60;
         }
-        .progress-label { font-size: 0.72rem; color: rgba(245,245,245,0.55); text-align: center; }
+        .progress-label { font-size: 0.72rem; color: rgba(242,240,243,0.76); text-align: center; }
         .progress-step.active .progress-label { color: var(--secondary-gold); font-weight: 600; }
 
         /* Card */
         .card {
             background: rgba(255,255,255,0.04);
-            border: 1px solid rgba(201, 184, 151,0.18);
+            border: 1px solid rgba(239,184,102,0.18);
             border-radius: 14px;
             padding: 24px 20px;
         }
@@ -164,7 +164,7 @@
 
         .form-group { margin-bottom: 16px; }
         .form-group label { display: block; margin-bottom: 6px; font-size: 0.9rem; font-weight: 500; }
-        .required { color: #e8826a; }
+        .required { color: #ffa89c; }
         .form-group input[type="text"],
         .form-group input[type="email"],
         .form-group input[type="tel"],
@@ -172,7 +172,7 @@
             width: 100%;
             padding: 13px 14px;
             background: rgba(255,255,255,0.06);
-            border: 1px solid rgba(201, 184, 151,0.25);
+            border: 1px solid rgba(239,184,102,0.25);
             border-radius: 8px;
             color: var(--light);
             font-size: 16px; /* 16px prevents iOS zoom on focus */
@@ -194,7 +194,7 @@
 
         .hidden { display: none !important; }
 
-        .field-error { color: #e8826a; font-size: 0.8rem; margin-top: 5px; display: none; }
+        .field-error { color: #ffa89c; font-size: 0.8rem; margin-top: 5px; display: none; }
         .field-error.show { display: block; }
 
         .alert {
@@ -202,8 +202,8 @@
             font-size: 0.88rem; display: none;
         }
         .alert.show { display: block; }
-        .alert-error { background: rgba(231,76,60,0.12); border: 1px solid rgba(231,76,60,0.35); color: #e8826a; }
-        .alert-info { background: rgba(201, 184, 151,0.1); border: 1px solid rgba(201, 184, 151,0.3); color: var(--secondary-gold); }
+        .alert-error { background: rgba(231,76,60,0.12); border: 1px solid rgba(231,76,60,0.35); color: #ffa89c; }
+        .alert-info { background: rgba(239,184,102,0.1); border: 1px solid rgba(239,184,102,0.3); color: var(--secondary-gold); }
 
         .terms-link { color: var(--secondary-gold); }
 
@@ -214,23 +214,23 @@
             font-size: 1rem; cursor: pointer; border: none; min-height: 54px;
             font-family: 'Montserrat', sans-serif;
         }
-        .btn-primary { background: linear-gradient(135deg, var(--secondary-gold), #b5a27f); color: var(--primary-navy); }
+        .btn-primary { background: linear-gradient(135deg, var(--secondary-gold), #e0a04a); color: var(--primary-navy); }
         .btn-back { background: rgba(255,255,255,0.06); color: var(--light); border: 1px solid rgba(255,255,255,0.15); flex: 0 0 110px; }
 
         /* Payment summary (step 2 placeholder) */
         .summary-box {
-            background: rgba(201, 184, 151,0.08);
-            border: 1px solid rgba(201, 184, 151,0.3);
+            background: rgba(239,184,102,0.08);
+            border: 1px solid rgba(239,184,102,0.3);
             border-radius: 10px; padding: 18px; margin-bottom: 18px;
         }
         .summary-row { display: flex; justify-content: space-between; padding: 7px 0; font-size: 0.92rem; }
-        .summary-total { border-top: 1px solid rgba(201, 184, 151,0.25); margin-top: 8px; padding-top: 12px; font-weight: 700; font-size: 1.1rem; color: var(--secondary-gold); }
+        .summary-total { border-top: 1px solid rgba(239,184,102,0.25); margin-top: 8px; padding-top: 12px; font-weight: 700; font-size: 1.1rem; color: var(--secondary-gold); }
 
-        .hint { color: rgba(245,245,245,0.6); font-size: 0.85rem; margin-bottom: 12px; line-height: 1.5; }
+        .hint { color: rgba(242,240,243,0.76); font-size: 0.85rem; margin-bottom: 12px; line-height: 1.5; }
 
         /* Group members */
         .member-block {
-            border: 1px solid rgba(201, 184, 151,0.25); border-radius: 12px;
+            border: 1px solid rgba(239,184,102,0.25); border-radius: 12px;
             padding: 14px 14px 2px; margin-bottom: 12px; background: rgba(255,255,255,0.02);
         }
         .member-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; cursor: pointer; min-height: 44px; }
@@ -240,32 +240,32 @@
         .member-block.collapsed .member-body { display: none; }
         .member-block.collapsed { padding-bottom: 0; }
         .member-remove {
-            background: none; border: 1px solid rgba(231,76,60,0.45); color: #e8826a;
+            background: none; border: 1px solid rgba(231,76,60,0.45); color: #ffa89c;
             border-radius: 8px; padding: 10px 14px; font-weight: 600; font-size: 0.85rem; cursor: pointer; min-height: 44px;
         }
         .form-group label.radio-option { display: flex; margin: 0; font-weight: 400; cursor: pointer; min-height: 44px; }
         .btn-add {
             width: 100%; background: transparent; color: var(--secondary-gold);
-            border: 1.5px dashed rgba(201, 184, 151,0.5); margin-bottom: 8px;
+            border: 1.5px dashed rgba(239,184,102,0.5); margin-bottom: 8px;
         }
 
         /* Payment details */
         .pay-box {
             text-align: center; padding: 16px; margin: 4px 0 16px; border-radius: 10px;
-            background: rgba(201, 184, 151,0.08); border: 1px solid rgba(201, 184, 151,0.3);
+            background: rgba(239,184,102,0.08); border: 1px solid rgba(239,184,102,0.3);
         }
-        .pay-label { font-size: 0.8rem; color: rgba(245,245,245,0.6); }
+        .pay-label { font-size: 0.8rem; color: rgba(242,240,243,0.76); }
         .pay-name { font-weight: 700; color: var(--secondary-gold); font-size: 1.05rem; margin-top: 2px; }
         .pay-number { font-weight: 800; font-size: 1.3rem; letter-spacing: 1px; margin-top: 4px; }
-        .pay-qr { display: block; width: 100%; max-width: 260px; margin: 12px auto 0; border-radius: 8px; border: 1px solid rgba(201, 184, 151,0.2); }
-        .pay-steps { padding-left: 20px; color: rgba(245,245,245,0.8); font-size: 0.9rem; line-height: 1.8; }
+        .pay-qr { display: block; width: 100%; max-width: 260px; margin: 12px auto 0; border-radius: 8px; border: 1px solid rgba(239,184,102,0.2); }
+        .pay-steps { padding-left: 20px; color: rgba(242,240,243,0.8); font-size: 0.9rem; line-height: 1.8; }
 
         /* Upload */
         .form-group input[type="file"] {
             width: 100%; padding: 12px; min-height: 50px; font-size: 16px; color: var(--light);
-            border: 1.5px dashed rgba(201, 184, 151,0.45); border-radius: 8px; background: rgba(255,255,255,0.04);
+            border: 1.5px dashed rgba(239,184,102,0.45); border-radius: 8px; background: rgba(255,255,255,0.04);
         }
-        .proof-preview img { display: block; max-width: 100%; max-height: 360px; margin: 0 auto 8px; border-radius: 8px; border: 1px solid rgba(201, 184, 151,0.25); }
+        .proof-preview img { display: block; max-width: 100%; max-height: 360px; margin: 0 auto 8px; border-radius: 8px; border: 1px solid rgba(239,184,102,0.25); }
         .alert-success { background: rgba(39,174,96,0.12); border: 1px solid rgba(39,174,96,0.35); color: #4cd68a; }
 
         /* Done screen */
@@ -276,7 +276,7 @@
             background: rgba(39,174,96,0.15); border: 2px solid #27ae60; color: #4cd68a; font-size: 2.2rem;
         }
         .done-list { text-align: left; margin: 16px 0; }
-        .done p { line-height: 1.6; color: rgba(245,245,245,0.85); margin-bottom: 10px; }
+        .done p { line-height: 1.6; color: rgba(242,240,243,0.85); margin-bottom: 10px; }
 
         @media (max-width: 480px) {
             .header h1 { font-size: 2.1rem; }
@@ -284,7 +284,7 @@
             .btn-back { flex: 0 0 90px; }
         }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="topbar">
@@ -1340,10 +1340,10 @@
         function showTestingBar() {
             var bar = document.createElement('div');
             bar.id = 'testingBar';
-            bar.style.cssText = 'position:sticky;top:0;z-index:9999;background:#ffd60a;color:#1d1d1f;padding:10px 16px;text-align:center;font:600 15px/1.4 Inter,-apple-system,"Segoe UI",Arial,sans-serif;';
+            bar.style.cssText = 'position:sticky;top:0;z-index:9999;background:#ffd60a;color:#2f2937;padding:10px 16px;text-align:center;font:600 15px/1.4 Inter,-apple-system,"Segoe UI",Arial,sans-serif;';
             bar.textContent = 'Testing mode. Everything you submit is saved as a test. Do not send real money. ';
             var out = document.createElement('a');
-            out.href = '#'; out.textContent = 'Leave testing mode'; out.style.cssText = 'color:#1d1d1f;text-decoration:underline;';
+            out.href = '#'; out.textContent = 'Leave testing mode'; out.style.cssText = 'color:#2f2937;text-decoration:underline;';
             out.addEventListener('click', function(e) {
                 e.preventDefault();
                 try { sessionStorage.removeItem('pycTester'); } catch (x) {}

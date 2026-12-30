@@ -191,8 +191,8 @@ async function sendReminderEmail(apiInstance, registration) {
       border-radius: 10px 10px 0 0;
     }
     .header {
-      background: linear-gradient(135deg, #1a2332 0%, #2a3f5f 100%);
-      color: #d4a556;
+      background: #4c4555;
+      color: #f3a830;
       padding: 20px;
       text-align: center;
     }
@@ -210,12 +210,12 @@ async function sendReminderEmail(apiInstance, registration) {
       padding: 40px 30px;
     }
     .content h2 {
-      color: #1a2332;
+      color: #4c4555;
       margin-bottom: 20px;
     }
     .countdown-box {
-      background: linear-gradient(135deg, #d4a556 0%, #c9965d 100%);
-      color: white;
+      background: #f3a830;
+      color: #2b2532;
       padding: 30px;
       border-radius: 10px;
       text-align: center;
@@ -233,7 +233,7 @@ async function sendReminderEmail(apiInstance, registration) {
     }
     .info-box {
       background: #f8f9fa;
-      border-left: 4px solid #d4a556;
+      border-left: 4px solid #f3a830;
       padding: 20px;
       margin: 20px 0;
       border-radius: 4px;
@@ -249,7 +249,7 @@ async function sendReminderEmail(apiInstance, registration) {
     }
     .info-label {
       font-weight: 600;
-      color: #1a2332;
+      color: #4c4555;
     }
     .info-value {
       color: #555;
@@ -262,7 +262,7 @@ async function sendReminderEmail(apiInstance, registration) {
       border-radius: 4px;
     }
     .checklist h3 {
-      color: #1a2332;
+      color: #4c4555;
       margin-top: 0;
       margin-bottom: 15px;
     }
@@ -285,8 +285,8 @@ async function sendReminderEmail(apiInstance, registration) {
       margin: 15px 0;
     }
     .social-links a {
-      color: #d4a556;
-      text-decoration: none;
+      color: #4c4555;
+      text-decoration: underline;
       margin: 0 10px;
       display: inline-block;
     }
@@ -294,7 +294,7 @@ async function sendReminderEmail(apiInstance, registration) {
 </head>
 <body>
   <div class="container">
-    <img src="${process.env.URL || 'https://philippineyouthforchrist.org'}/img/worship.jpg" alt="PYC 2027" class="banner-image">
+    <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" class="banner-image" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
     <div class="header">
       <h1>PYC 2027 REMINDER</h1>
       <p>June 2-6 • Davao, Mindanao • Venue to be announced</p>
@@ -313,7 +313,7 @@ async function sendReminderEmail(apiInstance, registration) {
       <p>Philippine Youth for Christ 2027 begins on <strong>June 2</strong>, just <strong>10 days</strong> from now. We are looking forward to welcoming you for a meaningful time of worship, fellowship, and growth. To help you prepare, please review the details and checklist below.</p>
       
       <div class="info-box">
-        <h3 style="margin-top: 0; color: #1a2332;">Your Registration Details</h3>
+        <h3 style="margin-top: 0; color: #4c4555;">Your Registration Details</h3>
         <div class="info-row">
           <span class="info-label">Registration Number:</span>
           <span class="info-value">${registration.confirmation_number || registration.id}</span>
@@ -357,7 +357,7 @@ async function sendReminderEmail(apiInstance, registration) {
       </div>
 
       <div style="background: #fdecea; border-left: 4px solid #e74c3c; padding: 20px; margin: 20px 0; border-radius: 4px;">
-        <h3 style="color: #1a2332; margin-top: 0;">Dress Code</h3>
+        <h3 style="color: #4c4555; margin-top: 0;">Dress Code</h3>
         <p style="margin: 5px 0; color: #555;">To keep with the spirit of the conference, please <strong>avoid wearing</strong> the following:</p>
         <ul style="margin: 10px 0; padding-left: 20px; color: #555;">
           <li>Shorts</li>
@@ -367,13 +367,13 @@ async function sendReminderEmail(apiInstance, registration) {
       </div>
 
       <div style="background: #e8f5e9; border-left: 4px solid #27ae60; padding: 20px; margin: 20px 0; border-radius: 4px;">
-        <h3 style="color: #1a2332; margin-top: 0;">Event Details</h3>
+        <h3 style="color: #4c4555; margin-top: 0;">Event Details</h3>
         <p style="margin: 5px 0;"><strong>When:</strong> June 2-6, 2027</p>
         <p style="margin: 5px 0;"><strong>Where:</strong> Davao, Mindanao (exact venue to be announced)</p>
-        <p style="margin: 5px 0;"><strong>Theme:</strong> To be announced</p>
+        <p style="margin: 5px 0;"><strong>Theme:</strong> Abide (John 15:4)</p>
       </div>
 
-      <p style="margin-top: 30px; font-size: 16px; color: #1a2332;">
+      <p style="margin-top: 30px; font-size: 16px; color: #4c4555;">
         <strong>We look forward to seeing you there and worshipping together.</strong>
       </p>
       
@@ -383,6 +383,7 @@ async function sendReminderEmail(apiInstance, registration) {
     </div>
 
     <div class="footer">
+      <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/logo-plum.png" alt="PYC" width="110" height="60" style="display:inline-block;width:110px;height:60px;border-radius:8px;background:#4c4555;color:#f2f0f3;">
       <p><strong>Philippine Youth for Christ</strong></p>
       <p>June 2-6, 2027 | Davao, Mindanao | Venue to be announced</p>
       <p style="font-size: 14px; margin: 15px 0;">If you have any questions, please reach out to us through our social media accounts:</p>

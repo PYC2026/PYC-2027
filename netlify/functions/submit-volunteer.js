@@ -148,19 +148,20 @@ exports.handler = async (event) => {
           subject: (testing ? 'TEST: ' : '') + 'PYC 2027 — Thank you for volunteering!',
           htmlContent: `<!DOCTYPE html><html><body style="margin:0;background:#f5f5f7;font-family:-apple-system,Segoe UI,Arial,sans-serif;">
             <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:14px;overflow:hidden;">
-              <div style="background:#000;color:#f5f5f7;padding:26px 28px;">
-                <div style="font-size:13px;color:#c9b897;font-weight:600;">PYC 2027</div>
+              <img src="${process.env.URL || 'https://pyc2027.netlify.app'}/img/theme/banner-email.jpg" alt="PYC 2027: Abide. John 15:4. June 2-6, 2027, Davao, Mindanao" style="width:100%;display:block;background:#4c4555;color:#f2f0f3;font-size:18px;line-height:1.5;text-align:center;">
+              <div style="background:#4c4555;color:#f2f0f3;padding:22px 28px 26px;">
+                <div style="font-size:13px;color:#f3a830;font-weight:600;">PYC 2027</div>
                 <div style="font-size:26px;font-weight:700;margin-top:4px;">Thank you for volunteering!</div>
               </div>
               <div style="padding:26px 28px;color:#1d1d1f;font-size:15px;line-height:1.6;">
                 <p>Hi ${escapeHtml(v.first_name)},</p>
-                <p>We received your sign-up to serve at PYC 2027 (June 2&ndash;6, 2027 in Davao, Mindanao). Our team will contact you with your team assignment and orientation details. We will announce the exact venue on our <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" style="color:#946414;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" style="color:#946414;">Instagram</a> pages.</p>
+                <p>We received your sign-up to serve at PYC 2027 (June 2&ndash;6, 2027 in Davao, Mindanao). Our team will contact you with your team assignment and orientation details. We will announce the exact venue on our <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" style="color:#4c4555;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" style="color:#4c4555;">Instagram</a> pages.</p>
                 <p style="margin:18px 0 6px;font-weight:600;">You signed up for</p>
                 <p style="margin:0;color:#6e6e73;">${roleNames.map(escapeHtml).join('<br>')}</p>
                 <p style="margin:18px 0 6px;font-weight:600;">Available</p>
                 <p style="margin:0;color:#6e6e73;">${dayNames.map(escapeHtml).join('<br>')}</p>
                 <p style="margin-top:22px;">Volunteers still need to register for the conference.${REGISTRATION.open
-                  ? ` If you haven&rsquo;t yet: <a href="${process.env.URL || 'https://philippineyouthforchrist.org'}/register-v2" style="color:#946414;">register here</a>.`
+                  ? ` If you haven&rsquo;t yet: <a href="${process.env.URL || 'https://philippineyouthforchrist.org'}/register-v2" style="color:#4c4555;">register here</a>.`
                   : " Registration opens soon, and we will announce it on our website and Facebook page."}</p>
                 <p style="margin-top:22px;">Blessings,<br><strong>The PYC Team</strong></p>
               </div>
