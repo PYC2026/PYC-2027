@@ -618,8 +618,8 @@ realistic load.
 - NOT changed (logic dates — developer to update): registration/accommodation close dates in
   `server-time.js`, `submit-tent.js`, `upload-accommodation-proof.js`, the "ended on May 22, 2026"
   messages and the Mindanao dorm unlock date. Set them before opening lodging.
-- `PYC_2026_Minor_Waiver.pdf` and the `PYC2026_RoomAssignments` Google Sheet name are still
-  2026 — replace the PDF and rename references when ready.
+- The minor waiver is `public/PYC_2027_Minor_Waiver.pdf` (home page footer and the emails link to it; the 2026
+  address forwards to it). The `PYC2026_RoomAssignments` Google Sheet name is still 2026.
 - DONE: the 2027 landing page is now `public/index.html` (`/home-v2` redirects to `/`).
 - Run `add-volunteer-applications-table.sql`
   before sharing `/volunteer`. No dashboard view of volunteer sign-ups yet (Supabase table

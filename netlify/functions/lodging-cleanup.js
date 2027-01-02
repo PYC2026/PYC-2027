@@ -35,6 +35,7 @@ async function removePerson(supabase, pyc, rooms, requests) {
     const heir = (r.requested_members || []).find(m => m && m.pycNumber);
     const { data: reg } = heir ? await supabase.from('registrations').select('id, email, gender').eq('confirmation_number', heir.pycNumber).maybeSingle() : {};
     return guarded(supabase, 'roommate_requests', r, 'requested_members', row => {
+      if (up(row.requester_pyc) !== pyc) return null; // someone else already took the group over
       const next = (row.requested_members || []).find(m => m && m.pycNumber);
       if (!next) return { status: 'Cancelled' };
       return { requester_name: next.name || '', requester_pyc: next.pycNumber, requester_email: (reg && reg.email) || row.requester_email, requester_gender: (reg && reg.gender) || row.requester_gender, requested_members: row.requested_members.filter(m => m !== next) };

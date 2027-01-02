@@ -1,4 +1,5 @@
 const { guardedReads, noLogin } = require('./admin-auth-helper');
+const { readAll } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Admin tool: manually create a new roommate request on behalf of delegates.
@@ -63,7 +64,7 @@ exports.handler = async (event) => {
     // ... with the reservations that have a screenshot and the active groups, next to the login check
     const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
       supabase.from('registrations').select('id, first_name, last_name, email, gender, confirmation_number, payment_status').in('confirmation_number', allPycs),
-      supabase.from('accommodation_reservations').select('registration_id, registrant_email').in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']),
+      readAll(() => supabase.from('accommodation_reservations').select('registration_id, registrant_email', { count: 'exact' }).in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']).order('id')).then(rows => ({ data: rows })),
       supabase.from('roommate_requests').select('id, requester_name, requester_pyc, requester_registration_id, requested_members').eq('status', 'Active')
     ]));
     if (denied) return denied;

@@ -196,8 +196,8 @@ async function getFullDetails(supabase, headers, registrationId) {
   };
 }
 
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);
-
 // Staff login required; the list says which logins may use this.
 exports.handler = readsOnly(['admin'], exports.handler);
+
+// Turn payment-screenshot addresses into short-lived signed links (private bucket), only once the login has passed.
+exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

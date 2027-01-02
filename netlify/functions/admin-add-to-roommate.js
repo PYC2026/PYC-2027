@@ -1,4 +1,5 @@
 const { guardedReads, noLogin } = require('./admin-auth-helper');
+const { readAll } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Admin tool: manually add a registered delegate to an existing roommate request.
@@ -45,7 +46,7 @@ exports.handler = async (event) => {
     const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
       supabase.from('roommate_requests').select('id, requester_name, requester_pyc, requester_gender, requester_registration_id, requested_members').eq('status', 'Active'),
       supabase.from('registrations').select('id, first_name, last_name, email, gender, confirmation_number').eq('confirmation_number', pycNumber),
-      supabase.from('accommodation_reservations').select('registration_id, registrant_email').in('payment_status', ['Pending Review', 'Resubmitted', 'Paid'])
+      readAll(() => supabase.from('accommodation_reservations').select('registration_id, registrant_email', { count: 'exact' }).in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']).order('id')).then(rows => ({ data: rows }))
     ]));
     if (denied) return denied;
     const [{ data: allReqs, error: reqErr }, { data: matches, error: e2 }, { data: validReservations, error: e3 }] = data;

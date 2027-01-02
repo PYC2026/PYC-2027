@@ -849,7 +849,7 @@ const _proofLinks = {};
 function keepLink(u) {
     if (!u) return u;
     const k = u.split('?')[0], o = _proofLinks[k];
-    if (o && Date.now() - o.at < 50 * 60 * 1000) return o.u;
+    if (o && Date.now() - o.at < 35 * 60 * 1000) return o.u;
     _proofLinks[k] = { u: u, at: Date.now() };
     return u;
 }

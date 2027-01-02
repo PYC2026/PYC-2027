@@ -70,7 +70,7 @@ exports.handler = async (event, context) => {
           if (!result.error && result.data && result.data.length > 0) {
             data = result.data;
             error = null;
-          }
+          } else if (result.error) error = result.error;
         } catch (e) {
           // transaction_reference column may not exist yet
         }
@@ -88,12 +88,12 @@ exports.handler = async (event, context) => {
           if (!result.error && result.data && result.data.length > 0) {
             data = result.data;
             error = null;
-          }
+          } else if (result.error) error = result.error;
         } catch (e) {}
       }
 
       // The id column holds ids, not text, so a partial match on it only ever gave an error.
-      if (!data) { data = []; error = null; }
+      if (!data) { data = []; if (error && error.code === '22P02') error = null; } // 22P02: not a whole id. Any other error is shown, not "nobody found"
 
     // === UUID SEARCH ===
     } else if (searchTerm.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {

@@ -15,3 +15,5 @@
 /home-v2  /  301
 /about  /about.html  200
 /volunteer  /volunteer.html  200
+# Older emails link to the 2026 waiver; they open the 2027 one.
+/PYC_2026_Minor_Waiver.pdf  /PYC_2027_Minor_Waiver.pdf  302!
