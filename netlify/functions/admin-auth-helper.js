@@ -24,17 +24,22 @@ const DEFAULT_HEADERS = {
 
 const db = () => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
+// The second half of a token is a stamp made with the server's own key, so a made-up login is refused
+// at once: no trip to the database, and no reads started for it.
+const stamp = (role, random) => crypto.createHmac('sha256', process.env.SUPABASE_SERVICE_KEY || '').update(role + '.' + random).digest('hex').slice(0, 32);
+
 /** "admin.4f3c..." -> { role, key } where key is what the database holds; null when malformed. */
 function readToken(token) {
   const m = /^([a-z]+)\.([0-9a-f]{64})$/.exec(typeof token === 'string' ? token : '');
   if (!m || !ROLES.includes(m[1])) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(m[2].slice(32)), Buffer.from(stamp(m[1], m[2].slice(0, 32))))) return null;
   return { role: m[1], key: m[1] + '.' + crypto.createHash('sha256').update(token).digest('hex') };
 }
 
 /** Saves a new session and returns { sessionToken, expiresAt }. Throws when it can't be saved. */
 async function createSession(event, { username, role, hours }) {
   if (!ROLES.includes(role)) throw new Error('Unknown role');
-  const sessionToken = role + '.' + crypto.randomBytes(32).toString('hex');
+  const random = crypto.randomBytes(16).toString('hex'), sessionToken = role + '.' + random + stamp(role, random);
   const expiresAt = Date.now() + (hours || 24) * 60 * 60 * 1000;
   const supabase = db();
   const [{ error }] = await Promise.all([
