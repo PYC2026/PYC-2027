@@ -1,6 +1,6 @@
 const { createClient } = require('@supabase/supabase-js');
 const { isRateLimited } = require('./abuse-guard');
-const { withLodgingOpen, findOwn, findCompanion, fullName } = require('./lodging-guard');
+const { withLodgingOpen, byNumbers, ownFrom, companionFrom, fullName } = require('./lodging-guard');
 const { activeRequests, isIn } = require('./roommate-requests');
 
 /**
@@ -22,18 +22,19 @@ exports.handler = withLodgingOpen(async (event) => {
     if (asked.length > 3) return reply(400, { error: 'You can request a maximum of 3 roommates.' });
 
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
-    const me = await findOwn(supabase, b.requesterEmail, b.requesterPyc);
+    const [found, { all, blocking }] = await Promise.all([
+      byNumbers(supabase, [b.requesterPyc].concat(asked.map(m => m && m.pycNumber))), activeRequests(supabase)]);
+    const me = ownFrom(found, b.requesterEmail, b.requesterPyc);
     if (!me) return reply(403, { error: 'Email and PYC number do not match.' });
 
     const people = [];
     for (const m of asked) {
-      const r = await findCompanion(supabase, m && m.name, m && m.pycNumber);
+      const r = companionFrom(found, m && m.name, m && m.pycNumber);
       if (!r || r.id === me.id || people.some(p => p.id === r.id)) return reply(400, { error: 'Please check the names and PYC numbers of your roommates.' });
       if (me.gender && r.gender && me.gender !== r.gender) return reply(400, { error: 'Roommates must be the same gender.' });
       people.push(r);
     }
 
-    const { all, blocking } = await activeRequests(supabase);
     if (all.some(r => r.requester_pyc === me.confirmation_number)) {
       return reply(400, { error: 'You already have an active roommate request. Cancel it first to make a new one.' });
     }

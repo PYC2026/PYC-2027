@@ -1,5 +1,5 @@
 const { REAL_NUMBERS_BELOW } = require('./test-mode');
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 const { sendConfirmationEmail } = require('./email-helper');
 
@@ -20,10 +20,7 @@ const { sendConfirmationEmail } = require('./email-helper');
 
 exports.handler = async (event) => {
   // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first read, below
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -35,7 +32,7 @@ exports.handler = async (event) => {
 
   try {
     let parsed;
-    try { parsed = JSON.parse(event.body); } catch (e) {
+    try { parsed = JSON.parse(event.body) || {}; } catch (e) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid request' }) };
     }
 
@@ -49,11 +46,13 @@ exports.handler = async (event) => {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     // Fetch the registration
-    const { data: reg, error: regErr } = await supabase
+    const { denied, data: found } = await guardedReads(event, ['admin'], () => supabase
       .from('registrations')
       .select('*')
       .eq('id', registrationId)
-      .single();
+      .single());
+    if (denied) return denied;
+    const { data: reg, error: regErr } = found;
 
     if (regErr || !reg) {
       return { statusCode: 404, headers, body: JSON.stringify({ error: 'Registration not found' }) };

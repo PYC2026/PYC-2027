@@ -32,13 +32,22 @@ async function byNumber(supabase, pyc) {
   if (error) throw new Error(error.message);
   return (data && data[0]) || null;
 }
-async function findOwn(supabase, email, pyc) {
-  if (!norm(email)) return null;
-  const r = await byNumber(supabase, pyc);
-  return r && norm(r.email) === norm(email) ? r : null;
+const codeOf = v => String(v || '').trim().toUpperCase();
+/** Everyone with these PYC numbers, in one trip. Answers Map(number -> registration); hand it to isOwn / isCompanion. */
+async function byNumbers(supabase, pycs) {
+  const codes = [...new Set(pycs.map(codeOf).filter(c => /^PYC-\d{4,5}$/.test(c)))];
+  if (!codes.length) return new Map();
+  const { data, error } = await supabase.from('registrations').select(FIELDS).in('confirmation_number', codes);
+  if (error) throw new Error(error.message);
+  return new Map((data || []).map(r => [r.confirmation_number, r]));
 }
-async function findCompanion(supabase, name, pyc) {
-  const r = await byNumber(supabase, pyc);
+const isOwn = (r, email) => (r && norm(email) && norm(r.email) === norm(email) ? r : null);
+async function findOwn(supabase, email, pyc) {
+  return norm(email) ? isOwn(await byNumber(supabase, pyc), email) : null;
+}
+const ownFrom = (found, email, pyc) => isOwn(found.get(codeOf(pyc)), email);
+function companionFrom(found, name, pyc) {
+  const r = found.get(codeOf(pyc));
   if (!r) return null;
   const typed = norm(name).replace(/,/g, '');
   const full = norm(r.first_name + ' ' + r.last_name), reversed = norm(r.last_name + ' ' + r.first_name);
@@ -46,7 +55,7 @@ async function findCompanion(supabase, name, pyc) {
 }
 const fullName = r => (r.first_name + ' ' + r.last_name).trim();
 
-module.exports = { withLodgingOpen, findOwn, findCompanion, fullName };
+module.exports = { withLodgingOpen, findOwn, byNumbers, ownFrom, companionFrom, fullName };
 
 // Netlify gives every file here an address. This one only helps the others, so it answers "not found".
 module.exports.handler = async () => ({ statusCode: 404, body: 'Not found' });

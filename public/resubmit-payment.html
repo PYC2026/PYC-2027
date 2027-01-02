@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Resubmit Payment - PYC 2027</title>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@400;700&family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bebas-neue-latin.woff2" crossorigin>
     <style>
         * {
             margin: 0;
@@ -286,7 +286,7 @@
         .slide-btn-track.completed .slide-btn-label { top: 35%; }
         @media (max-width: 480px) { .slide-btn-track { height: 52px; } .slide-btn-handle { width: 44px; height: 44px; } .slide-btn-label { font-size: 0.8rem; } }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=3"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="container">
@@ -525,15 +525,13 @@
                             })
                         });
 
-                        const data = await response.json();
+                        let data = {};
+                        try { data = JSON.parse(await response.text()); } catch (notJson) { data.error = 'The server took too long to respond. Please try again.'; }
 
                         if (response.ok) {
                             // Show loading overlay
                             document.getElementById('loadingOverlay').classList.add('active');
-                            
-                            setTimeout(() => {
-                                window.location.href = '/success';
-                            }, 1500);
+                            window.location.href = '/success';
                         } else {
                             throw new Error(data.error || 'Submission failed');
                         }
@@ -579,7 +577,7 @@
                     else { track.classList.add('resetting'); handle.style.left = '4px'; fill.style.width = '0px'; label.style.opacity = '0.5'; currentX = 0; }
                 }
                 handle.addEventListener('mousedown', onStart); handle.addEventListener('touchstart', onStart, { passive: true });
-                window.addEventListener('mousemove', onMove); window.addEventListener('touchmove', onMove, { passive: false });
+                window.addEventListener('mousemove', onMove); handle.addEventListener('touchmove', onMove, { passive: false }); // only here, so the rest of the page scrolls freely
                 window.addEventListener('mouseup', onEnd); window.addEventListener('touchend', onEnd);
                 var observer = new MutationObserver(function() {
                     if (completed && !hiddenBtn.disabled) { completed = false; track.classList.remove('completed'); track.classList.add('resetting'); handle.style.left = '4px'; fill.style.width = '0px'; label.textContent = label.dataset.origText || 'Slide to Submit →'; label.style.color = ''; label.style.opacity = '0.5'; currentX = 0; }

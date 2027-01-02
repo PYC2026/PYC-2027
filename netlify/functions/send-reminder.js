@@ -1,4 +1,5 @@
 const { requireAdmin } = require('./admin-auth-helper');
+const { inBatches } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 const SibApiV3Sdk = require('sib-api-v3-sdk');
 
@@ -44,27 +45,28 @@ exports.handler = async (event, context) => {
     } catch (e) { /* ignore bad body, use default */ }
 
     // Progress totals (for the dashboard readout). These are cheap COUNT queries.
-    const { count: totalPaid } = await supabase
-      .from('registrations')
-      .select('id', { count: 'exact', head: true })
-      .eq('payment_status', 'Paid');
-
-    const { count: alreadySent } = await supabase
-      .from('registrations')
-      .select('id', { count: 'exact', head: true })
-      .eq('payment_status', 'Paid')
-      .not('reminder_sent_at', 'is', null);
-
     // Pull the NEXT batch of paid registrants who have NOT yet been emailed.
     // Because we stamp reminder_sent_at after each send, re-running this skips
     // anyone already done — so a restart never double-sends.
-    const { data: registrations, error: fetchError } = await supabase
-      .from('registrations')
-      .select('*')
-      .eq('payment_status', 'Paid')
-      .is('reminder_sent_at', null)
-      .order('created_at', { ascending: true })
-      .limit(batchSize);
+    // All three are asked for together.
+    const [{ count: totalPaid }, { count: alreadySent }, { data: registrations, error: fetchError }] = await Promise.all([
+      supabase
+        .from('registrations')
+        .select('id', { count: 'exact', head: true })
+        .eq('payment_status', 'Paid'),
+      supabase
+        .from('registrations')
+        .select('id', { count: 'exact', head: true })
+        .eq('payment_status', 'Paid')
+        .not('reminder_sent_at', 'is', null),
+      supabase
+        .from('registrations')
+        .select('*')
+        .eq('payment_status', 'Paid')
+        .is('reminder_sent_at', null)
+        .order('created_at', { ascending: true })
+        .limit(batchSize)
+    ]);
 
     if (fetchError) {
       console.error('Fetch error:', fetchError && fetchError.message);
@@ -91,6 +93,7 @@ exports.handler = async (event, context) => {
 
     // Configure Brevo
     const defaultClient = SibApiV3Sdk.ApiClient.instance;
+    defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
     const apiKey = defaultClient.authentications['api-key'];
     apiKey.apiKey = process.env.BREVO_API_KEY;
     const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -99,7 +102,8 @@ exports.handler = async (event, context) => {
     let failed = 0;
     const failedEmails = [];
 
-    for (const registration of registrations) {
+    // Up to thirteen at a time, so two rounds for a batch; each person is still stamped right after their own email.
+    await inBatches(registrations, 13, async registration => {
       try {
         await sendReminderEmail(apiInstance, registration);
         // Stamp as sent IMMEDIATELY so even a crash on the next email keeps this
@@ -119,7 +123,7 @@ exports.handler = async (event, context) => {
         failed++;
         failedEmails.push(registration.email);
       }
-    }
+    });
 
     // How many paid people still have no reminder after this batch?
     const { count: remainingCount } = await supabase

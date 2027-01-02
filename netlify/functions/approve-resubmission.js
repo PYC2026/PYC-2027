@@ -1,5 +1,6 @@
 const { REAL_NUMBERS_BELOW, testTag } = require('./test-mode');
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
+const { inBatches } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 const SibApiV3Sdk = require('sib-api-v3-sdk');
 const { sendApprovalReceiptEmail } = require('./email-helper');
@@ -87,10 +88,7 @@ async function assignPycToRegistration(supabase, registrationId) {
 
 exports.handler = async (event, context) => {
   // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first read, below
   // Add CORS headers
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
@@ -111,7 +109,9 @@ exports.handler = async (event, context) => {
   }
 
   try {
-    const { registrationId, approve } = JSON.parse(event.body);
+    let parsed;
+    try { parsed = JSON.parse(event.body) || {}; } catch (e) { parsed = {}; }
+    const { registrationId, approve } = parsed;
 
     if (!registrationId || approve === undefined) {
       return {
@@ -127,11 +127,13 @@ exports.handler = async (event, context) => {
     );
 
     // Get registration details
-    const { data: registration, error: fetchError } = await supabase
+    const { denied, data: found } = await guardedReads(event, ['admin'], () => supabase
       .from('registrations')
       .select('*')
       .eq('id', registrationId)
-      .single();
+      .single());
+    if (denied) return denied;
+    const { data: registration, error: fetchError } = found;
 
     if (fetchError || !registration) {
       console.error('Fetch error:', fetchError && fetchError.message);
@@ -180,14 +182,15 @@ exports.handler = async (event, context) => {
         const minorAges = ['0-8', '9-13', '13-17', '14-17'];
         const hasMinor = people.some(p => minorAges.includes(p.age));
         for (const person of people) {
-          try {
-            if (!person.confirmation_number) {
-              // Collision-safe: each call re-reads the true max from Postgres.
-              person.confirmation_number = await assignPycToRegistration(supabase, person.id);
-            }
-            await sendApprovalReceiptEmail(person, hasMinor);
-          } catch (e) { console.error('Resubmission approval email error:', person.id, e.message); }
+          if (person.confirmation_number) continue;
+          // One after another: each call re-reads the true max from Postgres.
+          try { person.confirmation_number = await assignPycToRegistration(supabase, person.id); }
+          catch (e) { console.error('Conf num gen error:', person.id, e.message); person.skipEmail = true; }
         }
+        await inBatches(people.filter(p => !p.skipEmail), 15, async person => {
+          try { await sendApprovalReceiptEmail(person, hasMinor); }
+          catch (e) { console.error('Resubmission approval email error:', person.id, e.message); }
+        });
       } catch (emailError) {
         console.error('Email error:', emailError && emailError.message);
       }
@@ -249,6 +252,7 @@ exports.handler = async (event, context) => {
 
 async function sendRejectionEmail(registration) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   
@@ -402,6 +406,3 @@ async function sendRejectionEmail(registration) {
 
   await apiInstance.sendTransacEmail(sendSmtpEmail);
 }
-
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

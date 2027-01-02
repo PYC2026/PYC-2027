@@ -12,6 +12,7 @@ const { createClient } = require('@supabase/supabase-js');
 
 async function sendConfirmationEmail(registrationData, paymentMethod) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -27,12 +28,14 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
   let groupTotalAmount = registrationData.total_amount || 0;
   if (isGroup && registrationData.group_id) {
     try {
-      const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
-      const { data: members, error: membersError } = await supabase
-        .from('registrations')
-        .select('*')
-        .eq('group_id', registrationData.group_id)
-        .order('is_primary', { ascending: false });
+      // The sign-up passes the people it just saved; everyone else reads them here.
+      const { data: members, error: membersError } = registrationData._groupMembers
+        ? { data: registrationData._groupMembers, error: null }
+        : await createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY)
+          .from('registrations')
+          .select('*')
+          .eq('group_id', registrationData.group_id)
+          .order('is_primary', { ascending: false });
       if (!membersError && members && members.length > 0) {
         groupMembers = members;
         const isEB = new Date(registrationData.created_at || Date.now()) <= new Date(EARLY_BIRD_DEADLINE);
@@ -165,6 +168,7 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
 
 async function sendApprovalReceiptEmail(registrationData, hasMinorInGroup) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -232,7 +236,7 @@ async function sendApprovalReceiptEmail(registrationData, hasMinorInGroup) {
       <p style="font-size:15px;color:#555;line-height:1.6;">See you in Davao! We will announce the exact venue on our <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" style="color:#4c4555;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" style="color:#4c4555;">Instagram</a> pages.</p>
       ${receiptCard}
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:25px;"><strong>Important:</strong> Please bring a valid ID for on-site check-in.</p>
-      ${showWaiverReminder ? '<div style="margin-top:20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;"><p style="font-size:15px;color:#333;margin:0 0 8px;"><strong>Minor Waiver Required</strong></p><p style="font-size:14px;color:#555;line-height:1.6;margin:0;">Since there is a registrant under 18 in this registration, a signed and printed <strong>Minor Waiver Form</strong> must be brought to the conference and submitted to the organizers upon check-in. Please download the waiver below if you need another copy:</p><p style="margin:12px 0 0;"><a href="' + (process.env.URL || 'https://philippineyouthforchrist.org') + '/PYC_2026_Minor_Waiver.pdf" style="color:#f3a830;font-weight:600;text-decoration:underline;">Download Minor Waiver Form</a></p></div>' : ''}
+      ${showWaiverReminder ? '<div style="margin-top:20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;"><p style="font-size:15px;color:#333;margin:0 0 8px;"><strong>Minor Waiver Required</strong></p><p style="font-size:14px;color:#555;line-height:1.6;margin:0;">Since there is a registrant under 18 in this registration, a signed and printed <strong>Minor Waiver Form</strong> must be brought to the conference and submitted to the organizers upon check-in. Please download the waiver below if you need another copy:</p><p style="margin:12px 0 0;"><a href="' + (process.env.URL || 'https://philippineyouthforchrist.org') + '/PYC_2027_Minor_Waiver.pdf" style="color:#f3a830;font-weight:600;text-decoration:underline;">Download Minor Waiver Form</a></p></div>' : ''}
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:25px;">Blessings,<br><strong>Registration Team</strong></p>
     </div>
     <div class="footer">
@@ -257,6 +261,7 @@ async function sendApprovalReceiptEmail(registrationData, hasMinorInGroup) {
 
 async function sendRejectionEmail(registrationData) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -314,6 +319,7 @@ async function sendRejectionEmail(registrationData) {
 // but leads with an apology banner and the corrected number.
 async function sendPycCorrectionEmail(registrationData, hasMinorInGroup) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -383,7 +389,7 @@ async function sendPycCorrectionEmail(registrationData, hasMinorInGroup) {
       <p style="font-size:15px;color:#555;line-height:1.6;">See you in Davao! We will announce the exact venue on our <a href="https://www.facebook.com/share/1D9PJw6wkq/?mibextid=wwXIfr" style="color:#4c4555;">Facebook</a> and <a href="https://www.instagram.com/philippineyouthforchrist?igsh=c2Q0MjAwbWh1cXZ2" style="color:#4c4555;">Instagram</a> pages.</p>
       ${receiptCard}
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:25px;"><strong>Important:</strong> Please bring a valid ID for on-site check-in.</p>
-      ${showWaiverReminder ? '<div style="margin-top:20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;"><p style="font-size:15px;color:#333;margin:0 0 8px;"><strong>Minor Waiver Required</strong></p><p style="font-size:14px;color:#555;line-height:1.6;margin:0;">Since there is a registrant under 18 in this registration, a signed and printed <strong>Minor Waiver Form</strong> must be brought to the conference and submitted to the organizers upon check-in. Please download the waiver below if you need another copy:</p><p style="margin:12px 0 0;"><a href="' + (process.env.URL || 'https://philippineyouthforchrist.org') + '/PYC_2026_Minor_Waiver.pdf" style="color:#f3a830;font-weight:600;text-decoration:underline;">Download Minor Waiver Form</a></p></div>' : ''}
+      ${showWaiverReminder ? '<div style="margin-top:20px;padding:18px;background:#fff3cd;border-left:4px solid #f39c12;border-radius:4px;"><p style="font-size:15px;color:#333;margin:0 0 8px;"><strong>Minor Waiver Required</strong></p><p style="font-size:14px;color:#555;line-height:1.6;margin:0;">Since there is a registrant under 18 in this registration, a signed and printed <strong>Minor Waiver Form</strong> must be brought to the conference and submitted to the organizers upon check-in. Please download the waiver below if you need another copy:</p><p style="margin:12px 0 0;"><a href="' + (process.env.URL || 'https://philippineyouthforchrist.org') + '/PYC_2027_Minor_Waiver.pdf" style="color:#f3a830;font-weight:600;text-decoration:underline;">Download Minor Waiver Form</a></p></div>' : ''}
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:25px;">Thank you for your patience, and our apologies for any confusion.</p>
       <p style="font-size:15px;color:#555;line-height:1.6;margin-top:10px;">Blessings,<br><strong>Registration Team</strong></p>
     </div>

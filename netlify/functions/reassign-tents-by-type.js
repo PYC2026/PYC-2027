@@ -1,4 +1,5 @@
 const { requireAdmin } = require('./admin-auth-helper');
+const { chunks } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Reassign ALL active tent reservations to cluster by tent_group_type.
@@ -94,19 +95,20 @@ exports.handler = async (event) => {
     }
 
     // Apply the new canopy numbers
+    // One update per canopy, side by side, instead of one per tent.
     let updatedCount = 0;
-    for (const a of assignments) {
-      const { error: updErr } = await supabase
-        .from('tent_reservations')
-        .update({ canopy_number: a.newCanopy, updated_at: new Date().toISOString() })
-        .eq('id', a.id);
-      if (updErr) {
-        console.error('Update error for id', a.id, ':', updErr.message);
-        // continue — don't fail the whole batch
-      } else {
-        updatedCount += 1;
+    const idsByCanopy = {};
+    assignments.forEach(a => { (idsByCanopy[a.newCanopy] = idsByCanopy[a.newCanopy] || []).push(a.id); });
+    await Promise.all(Object.keys(idsByCanopy).map(async canopy => {
+      for (const ids of chunks(idsByCanopy[canopy], 100)) {
+        const { error: updErr } = await supabase
+          .from('tent_reservations')
+          .update({ canopy_number: Number(canopy), updated_at: new Date().toISOString() })
+          .in('id', ids);
+        if (updErr) console.error('Update error for canopy', canopy, ':', updErr.message); // the other canopies still go on
+        else updatedCount += ids.length;
       }
-    }
+    }));
 
     // Build summary: how many tents of each type per canopy
     const summary = {};
@@ -131,6 +133,3 @@ exports.handler = async (event) => {
     return { statusCode: 500, headers, body: JSON.stringify({ error: 'Server error' }) };
   }
 };
-
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

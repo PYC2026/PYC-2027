@@ -27,7 +27,7 @@
 <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PYC 2027 Admin Dashboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bebas-neue-latin.woff2" crossorigin>
     <style>
         * {
             margin: 0;
@@ -553,8 +553,7 @@
             .search-btn { padding: 15px 18px; }
         }
     </style>
-    <script src="/vendor/xlsx-0.18.5.full.min.js"></script>
-    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=3"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="stars" id="stars"></div>
@@ -655,7 +654,7 @@
                 </div>
                 <div id="registrationsAlert" class="alert"></div>
                 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-                    <input type="text" id="regListSearch" placeholder="Filter by name, email, or PYC..." oninput="applyRegListFilters()" style="flex:1;min-width:220px;padding:12px 14px;background:rgba(255,255,255,0.1);border:1px solid rgba(239,184,102,0.3);border-radius:8px;color:var(--text-light);font-size:0.95rem;">
+                    <input type="text" id="regListSearch" placeholder="Filter by name, email, or PYC..." oninput="applyRegListFiltersSoon()" style="flex:1;min-width:220px;padding:12px 14px;background:rgba(255,255,255,0.1);border:1px solid rgba(239,184,102,0.3);border-radius:8px;color:var(--text-light);font-size:0.95rem;">
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
                     <select id="regListPayFilter" onchange="applyRegListFilters()" class="reg-filter-select">
@@ -780,7 +779,7 @@
         // Session management
         let currentUser = null;
         let sessionToken = null;
-        let allRegistrations = [];
+        let allRegistrations = null; // filled the first time the All Registrations tab opens
 
         // Check for existing session on page load
         window.addEventListener('load', async function() {
@@ -793,7 +792,6 @@
                     document.getElementById('currentUser').textContent = currentUser;
                     document.getElementById('loginScreen').classList.add('hidden');
                     document.getElementById('dashboardScreen').classList.remove('hidden');
-                    loadAllRegistrations();
                 } else {
                     // Clear invalid session
                     localStorage.removeItem('adminSessionToken');
@@ -868,9 +866,7 @@
                     // Clear form
                     document.getElementById('username').value = '';
                     document.getElementById('password').value = '';
-                    
-                    // Load data
-                    loadAllRegistrations();
+                    // The lists load when their tab is opened.
                 } else {
                     // Invalid credentials
                     const message = result.remainingAttempts !== undefined 
@@ -1067,10 +1063,21 @@
             const alert = document.getElementById(elementId);
             alert.textContent = message;
             alert.className = `alert alert-${type} show`;
-            setTimeout(() => alert.classList.remove('show'), 5000);
+            clearTimeout(alert._hide); // an older message's timer must not hide this one early
+            alert._hide = setTimeout(() => alert.classList.remove('show'), 5000);
+        }
+
+        // While something is being saved its buttons don't take a second tap. Gives back a function
+        // that frees them again, for when saving fails (a save redraws or removes the card anyway).
+        function buttonsBusy(id, text) {
+            const buttons = Array.from(document.querySelectorAll('.result-card button, .proof-card button')).filter(b => (b.getAttribute('onclick') || '').includes("'" + id + "'"));
+            const before = buttons.map(b => b.innerHTML);
+            buttons.forEach((b, i) => { b.disabled = true; if (i === 0) b.textContent = text; });
+            return () => buttons.forEach((b, i) => { b.disabled = false; b.innerHTML = before[i]; });
         }
 
         // Search registration
+        var _searchNo = 0; // only the newest search may show its answer
         async function searchRegistration() {
             const query = document.getElementById('searchQuery').value.trim();
             if (!query) {
@@ -1078,6 +1085,8 @@
                 return;
             }
 
+            const mine = ++_searchNo;
+            document.getElementById('searchResult').innerHTML = '<p>Searching...</p>';
             try {
                 const response = await fetch('/.netlify/functions/admin-search', {
                     method: 'POST',
@@ -1086,8 +1095,10 @@
                 });
 
                 const data = await response.json();
+                if (mine !== _searchNo) return;
+                if (!response.ok) throw new Error((data && data.error) || 'Please try again.'); // not the same as "nobody found"
 
-                if (response.ok && data && data.results && data.results.length) {
+                if (data && data.results && data.results.length) {
                     displaySearchResult(data.results);
                 } else {
                     document.getElementById('searchResult').innerHTML = `
@@ -1098,13 +1109,17 @@
                     `;
                 }
             } catch (error) {
+                if (mine !== _searchNo) return;
                 console.error('Error:', error);
+                document.getElementById('searchResult').innerHTML = '';
                 showAlert('checkinAlert', 'Search failed: ' + error.message, 'error');
             }
         }
 
         // Display search result
+        var _searchRecords = []; // the people on screen, so a check-in can update them in place
         function displaySearchResult(records) {
+            _searchRecords = records;
             const html = records.map(searchCard).join('');
             document.getElementById('searchResult').innerHTML = html;
         }
@@ -1153,8 +1168,10 @@
             `;
         }
 
-        // Check in attendee
-        async function checkIn(registrationId) {
+        // Check in attendee. Returns true when it worked; alertId says where the message shows.
+        async function checkIn(registrationId, alertId) {
+            const where = alertId || 'checkinAlert';
+            const free = buttonsBusy(registrationId, 'Checking in…');
             try {
                 const response = await fetch('/.netlify/functions/admin-checkin', {
                     method: 'POST',
@@ -1165,15 +1182,20 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    showAlert('checkinAlert', '✅ Checked in successfully!', 'success');
-                    setTimeout(() => searchRegistration(), 1000);
-                } else {
-                    showAlert('checkinAlert', '❌ ' + (data.error || 'Check-in failed'), 'error');
+                    showAlert(where, '✅ Checked in successfully!', 'success');
+                    if (where === 'checkinAlert') {
+                        _searchRecords.forEach(function(r) { if (r.id === registrationId) r.checked_in = true; });
+                        displaySearchResult(_searchRecords);
+                    }
+                    return true;
                 }
+                showAlert(where, '❌ ' + (data.error || 'Check-in failed'), 'error');
             } catch (error) {
                 console.error('Error:', error);
-                showAlert('checkinAlert', '❌ Check-in failed: ' + error.message, 'error');
+                showAlert(where, '❌ Check-in failed: ' + error.message, 'error');
             }
+            free();
+            return false;
         }
 
         // Load payment proofs (NEW)
@@ -1182,7 +1204,7 @@
             try {
                 document.getElementById('proofsList').innerHTML = '<p>Loading payment proofs...</p>';
                 
-                const response = await fetch('/.netlify/functions/admin-list-all?tests=1');
+                const response = await fetch('/.netlify/functions/admin-list-all?view=proofs&tests=1');
                 const data = await response.json();
 
                 if (response.ok) {
@@ -1240,22 +1262,22 @@
                 return;
             }
 
-            const countLine = '<p style="color:rgba(242,240,243,0.76);font-size:0.9rem;margin-bottom:14px;"><strong style="color:var(--secondary-gold);">' + proofs.length + '</strong> pending proof' + (proofs.length === 1 ? '' : 's') + ' to review</p>';
+            const countLine = '<p id="proofsCount" style="color:rgba(242,240,243,0.76);font-size:0.9rem;margin-bottom:14px;">' + proofsCountText(proofs.length) + '</p>';
 
             const html = countLine + `
                 <div class="proof-grid">
                     ${proofs.map(proof => `
-                        <div class="proof-card">
+                        <div class="proof-card" data-proof="${proof.id}">
                             <h3 style="color: var(--secondary-gold); margin-bottom: 15px;">${proof.is_test ? 'TEST: ' : ''}${esc(proof.first_name)} ${esc(proof.last_name)}</h3>
                             <div style="margin-bottom: 15px;">
                                 <strong>Email:</strong> ${esc(proof.email)}<br>
-                                <strong>Amount:</strong> ₱${proof.total_amount.toFixed(2)}<br>
+                                <strong>Amount:</strong> ₱${Number(proof.total_amount || 0).toFixed(2)}<br>
                                 <strong>Registration #:</strong> ${proof.id}<br>
                                 <strong>Paid to:</strong> <span style="color:var(--secondary-gold);font-weight:600;">${proof.payment_account ? esc(accountLabel(proof.payment_account)) : '(no account recorded)'}</span>${proof.payment_method ? ' &middot; ' + esc(proof.payment_method) : ''}<br>
                                 <strong>Ref #:</strong> ${esc(proof.transaction_reference || '--')}<br>
                                 <strong>Uploaded:</strong> ${proof.payment_proof_uploaded_at ? new Date(proof.payment_proof_uploaded_at).toLocaleDateString() : '--'}
                             </div>
-                            <img src="${esc(proof.payment_proof_url)}" alt="Payment Proof" class="payment-proof-image" onclick="window.open('${esc(proof.payment_proof_url)}', '_blank')">
+                            <img loading="lazy" decoding="async" src="${esc(proof.payment_proof_url)}" alt="Payment Proof" class="payment-proof-image" onclick="window.open('${esc(proof.payment_proof_url)}', '_blank')">
                             <div style="margin-top: 15px;">
                                 <button class="approve-btn" onclick="approvePayment('${proof.id}')">✅ Approve</button>
                                 <button class="reject-btn" onclick="rejectPayment('${proof.id}')">❌ Reject</button>
@@ -1268,9 +1290,26 @@
             document.getElementById('proofsList').innerHTML = html;
         }
 
+        // A payment was answered: take its card away (the whole group's, since a group is answered
+        // together) instead of downloading the list and every screenshot again.
+        function removeProof(registrationId) {
+            const done = (_allProofs || []).find(function(p) { return p.id === registrationId; });
+            _allProofs = (_allProofs || []).filter(function(p) { return p.id !== registrationId && !(done && done.group_id && p.group_id === done.group_id); });
+            document.querySelectorAll('#proofsList [data-proof]').forEach(function(card) {
+                if (!_allProofs.some(function(p) { return p.id === card.dataset.proof; })) card.remove();
+            });
+            const left = document.querySelectorAll('#proofsList [data-proof]').length;
+            if (left === 0) { applyProofsFilter(); return; }
+            document.getElementById('proofsCount').innerHTML = proofsCountText(left);
+        }
+        function proofsCountText(n) {
+            return '<strong style="color:var(--secondary-gold);">' + n + '</strong> pending proof' + (n === 1 ? '' : 's') + ' to review';
+        }
+
         // Approve payment
         async function approvePayment(registrationId) {
             if (!await adminConfirm('Approve this payment? A confirmation email will be sent to the registrant.', 'Approve')) return;
+            const free = buttonsBusy(registrationId, 'Saving…');
 
             try {
                 const response = await fetch('/.netlify/functions/approve-payment', {
@@ -1283,12 +1322,14 @@
 
                 if (response.ok) {
                     showAlert('proofsAlert', '✅ Payment approved and confirmation email sent!', 'success');
-                    setTimeout(() => loadPaymentProofs(), 2000);
+                    removeProof(registrationId);
                 } else {
+                    free();
                     showAlert('proofsAlert', '❌ ' + (data.error || 'Approval failed'), 'error');
                 }
             } catch (error) {
                 console.error('Error:', error);
+                free();
                 showAlert('proofsAlert', '❌ Approval failed: ' + error.message, 'error');
             }
         }
@@ -1296,6 +1337,7 @@
         // Reject payment
         async function rejectPayment(registrationId) {
             if (!await adminConfirm('Reject this payment? The registrant will need to resubmit their proof.', 'Reject')) return;
+            const free = buttonsBusy(registrationId, 'Saving…');
 
             try {
                 const response = await fetch('/.netlify/functions/approve-payment', {
@@ -1308,12 +1350,14 @@
 
                 if (response.ok) {
                     showAlert('proofsAlert', '⚠️ Payment rejected', 'success');
-                    setTimeout(() => loadPaymentProofs(), 2000);
+                    removeProof(registrationId);
                 } else {
+                    free();
                     showAlert('proofsAlert', '❌ ' + (data.error || 'Rejection failed'), 'error');
                 }
             } catch (error) {
                 console.error('Error:', error);
+                free();
                 showAlert('proofsAlert', '❌ Rejection failed: ' + error.message, 'error');
             }
         }
@@ -1344,11 +1388,11 @@
                             <h3>${esc(reg.first_name)} ${esc(reg.last_name)}</h3>
                             <p><strong>Email:</strong> ${esc(reg.email)}</p>
                             <p><strong>Registration #:</strong> ${reg.id}</p>
-                            <p><strong>Amount:</strong> ₱${reg.total_amount.toFixed(2)}</p>
+                            <p><strong>Amount:</strong> ₱${Number(reg.total_amount || 0).toFixed(2)}</p>
                             <p><strong>Uploaded:</strong> ${new Date(reg.created_at).toLocaleDateString()}</p>
                         </div>
                         <div class="proof-image-container">
-                            <img src="${esc(reg.payment_proof_url)}" alt="Payment Proof" class="proof-image">
+                            <img loading="lazy" decoding="async" src="${esc(reg.payment_proof_url)}" alt="Payment Proof" class="proof-image">
                         </div>
                         <div class="proof-actions">
                             <button class="approve-btn" onclick="approveResubmission('${reg.id}')">
@@ -1428,9 +1472,10 @@
         // Load all registrations
         async function loadAllRegistrations() {
             try {
-                document.getElementById('registrationsList').innerHTML = '<p>Loading registrations...</p>';
+                // Coming back to the tab shows the list from before right away, then brings it up to date.
+                if (!allRegistrations) document.getElementById('registrationsList').innerHTML = '<p>Loading registrations...</p>';
                 
-                const response = await fetch('/.netlify/functions/admin-list-all');
+                const response = await fetch('/.netlify/functions/admin-list-all?view=list');
                 const data = await response.json();
 
                 if (response.ok) {
@@ -1450,6 +1495,18 @@
                 console.error('Error:', error);
                 showAlert('registrationsAlert', 'Failed to load registrations: ' + error.message, 'error');
             }
+        }
+
+        // The spreadsheet library is big (880 KB) and only the exports use it, so it loads on the first export.
+        function loadSheetLibrary() {
+            if (window.XLSX) return Promise.resolve();
+            return new Promise(function(resolve, reject) {
+                var s = document.createElement('script');
+                s.src = '/vendor/xlsx-0.18.5.full.min.js';
+                s.onload = function() { resolve(); };
+                s.onerror = function() { s.remove(); reject(new Error('The spreadsheet tool did not load. Check the internet connection and try again.')); };
+                document.head.appendChild(s);
+            });
         }
 
         // Format a t-shirt size code into a readable label for export.
@@ -1524,6 +1581,7 @@
             ]);
 
             const data = [headers, ...rows];
+            try { await loadSheetLibrary(); } catch (e) { showAlert('registrationsAlert', e.message, 'error'); return; }
             const ws = XLSX.utils.aoa_to_sheet(data);
 
             // Column widths for readability
@@ -1599,6 +1657,7 @@
                 ];
             });
 
+            try { await loadSheetLibrary(); } catch (e) { showAlert('registrationsAlert', e.message, 'error'); return; }
             const ws = XLSX.utils.aoa_to_sheet([headers].concat(rows));
             ws['!cols'] = [{wch:16},{wch:16},{wch:12},{wch:16},{wch:12},{wch:14},{wch:14}];
             ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s:{r:0,c:0}, e:{r:rows.length, c:headers.length-1} }) };
@@ -1632,7 +1691,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        ${registrations.map(reg => {
+                        ${firstRows(registrations, 'registrationsList').map(reg => {
                             const regionLabel = (reg.location_type === 'international') ? 'International' : (reg.region || '--');
                             return `
                             <tr>
@@ -1653,10 +1712,24 @@
                         `;}).join('')}
                     </tbody>
                 </table>
-            `;
+            ` + moreRowsButton(registrations, 'registrationsList');
             
+            _shownList.registrationsList = function() { displayRegistrations(registrations); };
             document.getElementById('registrationsList').innerHTML = html;
         }
+
+        // Long tables start with the first 200 rows; drawing thousands on every keystroke made
+        // typing in the filters lag. Filters, totals and exports always use the full list.
+        const ROWS_FIRST = 200;
+        var _showAllRows = {}, _shownList = {};
+        function firstRows(rows, listId) { return _showAllRows[listId] ? rows : rows.slice(0, ROWS_FIRST); }
+        function moreRowsButton(rows, listId) {
+            if (_showAllRows[listId] || rows.length <= ROWS_FIRST) return '';
+            return '<p style="text-align:center;margin-top:16px;"><button class="checkin-btn" style="padding:10px 20px;margin:0;" onclick="showAllRows(\'' + listId + '\')">Show all ' + rows.length + '</button></p>';
+        }
+        function showAllRows(listId) { _showAllRows[listId] = true; if (_shownList[listId]) _shownList[listId](); }
+        var _typingTimer = null;
+        function applyRegListFiltersSoon() { _showAllRows.registrationsList = false; clearTimeout(_typingTimer); _typingTimer = setTimeout(applyRegListFilters, 150); }
 
         // Filter the cached registrations list by text + payment + region + check-in.
         function applyRegListFilters() {
@@ -1698,10 +1771,15 @@
             displayRegistrations(filtered);
         }
 
+        // One person changed: update their row here instead of downloading everyone again.
+        function markCheckedIn(registrationId, isIn) {
+            (allRegistrations || []).forEach(function(r) { if (r.id === registrationId) r.checked_in = isIn; });
+            applyRegListFilters();
+        }
+
         // Check in from list
         async function checkInFromList(registrationId) {
-            await checkIn(registrationId);
-            loadAllRegistrations();
+            if (await checkIn(registrationId, 'registrationsAlert')) markCheckedIn(registrationId, true);
         }
 
         // Undo a check-in from the All Registrations list (for accidental check-ins).
@@ -1718,7 +1796,7 @@
                 let data; try { data = JSON.parse(raw); } catch (e) { data = {}; }
                 if (response.ok && data.success !== false) {
                     showAlert('registrationsAlert', 'Check-in undone.', 'success');
-                    loadAllRegistrations();
+                    markCheckedIn(registrationId, false);
                 } else {
                     showAlert('registrationsAlert', 'Failed to undo: ' + (data.error || 'unknown error'), 'error');
                 }
@@ -1734,9 +1812,9 @@
 
         async function loadPayments() {
             const listEl = document.getElementById('paymentsList');
-            listEl.innerHTML = '<p>Loading payments...</p>';
+            if (!_allPayments) listEl.innerHTML = '<p>Loading payments...</p>';
             try {
-                const response = await fetch('/.netlify/functions/admin-list-all');
+                const response = await fetch('/.netlify/functions/admin-list-all?view=payments');
                 const data = await response.json();
                 if (!response.ok || !Array.isArray(data)) {
                     showAlert('paymentsAlert', 'Failed to load payments', 'error');
@@ -1849,10 +1927,11 @@
             var html = '<table><thead><tr>' +
                 '<th>Name</th><th>PYC</th><th>Method</th><th>Account</th><th>Amount</th><th>Status</th><th>Submitted</th><th>Proof</th>' +
                 '</tr></thead><tbody>';
-            rows.forEach(function(r) {
+            const money = new Intl.NumberFormat(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            firstRows(rows, 'paymentsList').forEach(function(r) {
                 var dRaw = r.payment_proof_uploaded_at || r.created_at;
                 var dStr = dRaw ? new Date(dRaw).toLocaleDateString() : '--';
-                var amt = (parseFloat(r.total_amount) || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                var amt = money.format(parseFloat(r.total_amount) || 0);
                 html += '<tr>' +
                     '<td>' + esc(r.first_name) + ' ' + esc(r.last_name) + '</td>' +
                     '<td>' + (r.confirmation_number || r.id || '') + '</td>' +
@@ -1864,7 +1943,8 @@
                     '<td>' + (r.payment_proof_url ? '<a href="' + esc(r.payment_proof_url) + '" target="_blank" style="color:var(--secondary-gold);">View</a>' : '--') + '</td>' +
                     '</tr>';
             });
-            html += '</tbody></table>';
+            html += '</tbody></table>' + moreRowsButton(rows, 'paymentsList');
+            _shownList.paymentsList = function() { renderPayments(rows); };
             listEl.innerHTML = html;
         }
 
@@ -2055,6 +2135,14 @@
                     <div class="stat-card">
                         <div class="stat-label">3XL</div>
                         <div class="stat-number">${stats.tshirtSizes['3xl']}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">4XL</div>
+                        <div class="stat-number">${stats.tshirtSizes['4xl'] || 0}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">5XL</div>
+                        <div class="stat-number">${stats.tshirtSizes['5xl'] || 0}</div>
                     </div>
                 </div>
 

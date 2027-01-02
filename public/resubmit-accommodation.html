@@ -6,9 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="format-detection" content="telephone=no">
     <title>Resubmit Payment - PYC 2027</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bebas-neue-latin.woff2" crossorigin>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root { --primary-navy: #2f2937; --secondary-gold: #efb866; --text-light: #f2f0f3; --background-overlay: rgba(47,41,55, 0.92); --danger: #e74c3c; }
@@ -63,7 +61,7 @@
         @keyframes spin { to { transform: rotate(360deg); } }
         .loading-text { color: var(--secondary-gold); margin-top: 20px; font-size: 1.1rem; font-weight: 600; }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=3"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="stars" id="stars"></div>
@@ -164,6 +162,7 @@
     </div>
     <div class="loading-overlay" id="loadingOverlay"><div class="loading-spinner"></div><div class="loading-text">Resubmitting...</div></div>
 
+    <script src="/shrink-photo.js"></script>
     <script>
         (function(){const c=document.getElementById('stars');const z=['top','bottom','left','right'];for(let i=0;i<40;i++){const s=document.createElement('div');s.className='star';const zone=z[Math.floor(Math.random()*4)];let l,t;if(zone==='top'){l=Math.random()*100;t=Math.random()*20;}else if(zone==='bottom'){l=Math.random()*100;t=80+Math.random()*20;}else if(zone==='left'){l=Math.random()*15;t=20+Math.random()*60;}else{l=85+Math.random()*15;t=20+Math.random()*60;}const sz=Math.random()*3+2;s.style.cssText=`width:${sz}px;height:${sz}px;left:${l}%;top:${t}%;animation-delay:${Math.random()*3}s;animation-duration:${Math.random()*2+2}s;`;c.appendChild(s);}})();
 
@@ -193,7 +192,7 @@
                     document.getElementById('gcashName').textContent=gc.name;
                     document.getElementById('gcashNumber').textContent=gc.number;
                     if(gc.qr){document.getElementById('gcashQR').src=gc.qr;document.getElementById('gcashQR').style.display='block';}
-                    let bh='';BANK_OPTIONS.forEach(b=>{bh+='<div class="bopt" data-bank="'+b.id+'" onclick="selectBank(\''+b.id+'\')" style="background:rgba(255,255,255,0.03);border:2px solid rgba(239,184,102,0.2);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;transition:all 0.3s;"><div style="font-size:12px;color:rgba(242,240,243,0.7);">'+b.bank+'</div><div style="font-size:14px;font-weight:700;color:#efb866;margin-top:2px;">'+b.name+'</div><div style="font-size:16px;font-weight:800;color:#f2f0f3;margin-top:2px;">'+b.number+'</div><img src="'+b.qr+'" alt="QR" class="bqr" style="display:none;width:100%;max-width:200px;margin:8px auto 0;border-radius:8px;"></div>';});
+                    let bh='';BANK_OPTIONS.forEach(b=>{bh+='<div class="bopt" data-bank="'+b.id+'" onclick="selectBank(\''+b.id+'\')" style="background:rgba(255,255,255,0.03);border:2px solid rgba(239,184,102,0.2);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer;transition:all 0.3s;"><div style="font-size:12px;color:rgba(242,240,243,0.7);">'+b.bank+'</div><div style="font-size:14px;font-weight:700;color:#efb866;margin-top:2px;">'+b.name+'</div><div style="font-size:16px;font-weight:800;color:#f2f0f3;margin-top:2px;">'+b.number+'</div><img loading="lazy" src="'+b.qr+'" alt="QR" class="bqr" style="display:none;width:100%;max-width:200px;margin:8px auto 0;border-radius:8px;"></div>';});
                     document.getElementById('bankOptionsList').innerHTML=bh;
                     verifiedEmail=email;
                     return true;
@@ -275,12 +274,13 @@
             try{
                 const reader=new FileReader();
                 reader.onload=async function(ev){
+                    const photo=await shrinkIfBig(ev.target.result,file.size);
                     const res=await fetch('/.netlify/functions/upload-accommodation-proof',{method:'POST',headers:{'Content-Type':'application/json'},
-                        body:JSON.stringify({reservationId,registrantEmail:verifiedEmail,imageBase64:ev.target.result,fileName:file.name,paymentMethod:method,paymentAccount:method==='Bank Transfer'?'bank_'+selectedBankId:paymentAccount,transactionReference:refValue})});
+                        body:JSON.stringify({reservationId,registrantEmail:verifiedEmail,imageBase64:photo,fileName:file.name,paymentMethod:method,paymentAccount:method==='Bank Transfer'?'bank_'+selectedBankId:paymentAccount,transactionReference:refValue})});
                     const data=await res.json();
                     if(res.ok&&data.success){
                         document.getElementById('loadingOverlay').classList.add('active');
-                        setTimeout(()=>{window.location.href='/accommodation-success';},1500);
+                        window.location.href='/accommodation-success';
                     }else{showAlert(data.error||'Upload failed.','error');btn.disabled=false;btn.innerHTML='Resubmit Payment Proof';}
                 };
                 reader.readAsDataURL(file);

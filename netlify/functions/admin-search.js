@@ -1,12 +1,7 @@
-const { requireAdmin, forRole } = require('./admin-auth-helper');
+const { readsOnly, forRole } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 exports.handler = async (event, context) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'checkin']);
-    if (denied) return denied;
-  }
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -75,14 +70,14 @@ exports.handler = async (event, context) => {
           if (!result.error && result.data && result.data.length > 0) {
             data = result.data;
             error = null;
-          }
+          } else if (result.error) error = result.error;
         } catch (e) {
           // transaction_reference column may not exist yet
         }
       }
 
-      // Still nothing? Try confirmation_number partial match
-      if (!data || data.length === 0) {
+      // Still nothing? Try confirmation_number partial match (already tried above for "PYC-...")
+      if ((!data || data.length === 0) && !/^PYC-/i.test(searchTerm)) {
         try {
           const result = await supabase
             .from('registrations')
@@ -93,19 +88,12 @@ exports.handler = async (event, context) => {
           if (!result.error && result.data && result.data.length > 0) {
             data = result.data;
             error = null;
-          }
+          } else if (result.error) error = result.error;
         } catch (e) {}
       }
 
-      // Still nothing? Try partial ID text match
-      if (!data || data.length === 0) {
-        ({ data, error } = await supabase
-          .from('registrations')
-          .select('*')
-          .ilike('id', `%${searchTerm}%`)
-          .order('created_at', { ascending: false })
-          .limit(50));
-      }
+      // The id column holds ids, not text, so a partial match on it only ever gave an error.
+      if (!data) { data = []; if (error && error.code === '22P02') error = null; } // 22P02: not a whole id. Any other error is shown, not "nobody found"
 
     // === UUID SEARCH ===
     } else if (searchTerm.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
@@ -158,7 +146,7 @@ exports.handler = async (event, context) => {
     return {
       statusCode: 200,
       headers,
-      body: JSON.stringify({ results: forRole(event, data || []), count: data ? data.length : 0 })
+      body: JSON.stringify({ results: forRole(event, (data || []).map(({ payment_proof_url, ...r }) => r)), count: data ? data.length : 0 })
     };
 
   } catch (error) {
@@ -167,5 +155,5 @@ exports.handler = async (event, context) => {
   }
 };
 
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);
+// Staff login required; the list says which logins may use this.
+exports.handler = readsOnly(['admin', 'checkin'], exports.handler);

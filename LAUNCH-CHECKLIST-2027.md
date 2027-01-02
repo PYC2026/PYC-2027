@@ -68,4 +68,4 @@ Testing mode and everything saved is marked as a test. On a phone:
 - Code of Conduct (`docs/policies/code-of-conduct.html`): based on the January 2026 draft.
 - Refund and transfer: no refunds, transfers allowed. The transfer deadline is not set.
 - To change a policy, edit its source and run `python3 docs/policies/make-policy-pdfs.py`.
-- 2027 minor waiver PDF (`public/PYC_2026_Minor_Waiver.pdf` is the 2026 one).
+- DONE: 2027 minor waiver PDF (`public/PYC_2027_Minor_Waiver.pdf`).

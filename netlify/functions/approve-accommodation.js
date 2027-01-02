@@ -1,13 +1,9 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
-const { sendApprovedEmail, sendRejectedEmail, sendApprovedEmailBatch, sendRejectedEmailBatch } = require('./accommodation-email-helper');
+const { lookupConfirmationNumber, sendApprovedEmail, sendRejectedEmail, sendApprovedEmailBatch, sendRejectedEmailBatch } = require('./accommodation-email-helper');
 
 exports.handler = async (event, context) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first reads, below
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type',
@@ -23,7 +19,7 @@ exports.handler = async (event, context) => {
     }
 
     let parsed;
-    try { parsed = JSON.parse(event.body); } catch (e) {
+    try { parsed = JSON.parse(event.body) || {}; } catch (e) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid request' }) };
     }
 
@@ -39,11 +35,10 @@ exports.handler = async (event, context) => {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     // Fetch the clicked reservation first (to get its proof URL and email)
-    const { data: reservation, error: fetchError } = await supabase
-      .from('accommodation_reservations')
-      .select('*')
-      .eq('id', reservationId)
-      .single();
+    const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
+      supabase.from('accommodation_reservations').select('*').eq('id', reservationId).single()]));
+    if (denied) return denied;
+    const [{ data: reservation, error: fetchError }] = data;
 
     if (fetchError || !reservation) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Reservation not found' }) };
@@ -72,6 +67,7 @@ exports.handler = async (event, context) => {
     // For approval: siblings in Pending Review OR Resubmitted get promoted to Paid together.
     // For rejection: siblings in Pending Review OR Resubmitted get Rejected together.
     let allReservations = [reservation];
+    const number = lookupConfirmationNumber(reservation); // for the email, looked up meanwhile (answers null on an error)
     if (reservation.payment_proof_url && reservation.registrant_email) {
       const { data: siblings } = await supabase
         .from('accommodation_reservations')
@@ -93,27 +89,30 @@ exports.handler = async (event, context) => {
     const idsToUpdate = allReservations.map(function(r) { return r.id; });
 
     // Update all siblings at once
-    const { error: updateErr } = await supabase
+    const { data: changed, error: updateErr } = await supabase
       .from('accommodation_reservations')
       .update({
         payment_status: newStatus,
         updated_at: new Date().toISOString()
       })
-      .in('id', idsToUpdate);
+      .in('id', idsToUpdate).neq('payment_status', newStatus).select('id');
 
     if (updateErr) {
       console.error('Approval error:', updateErr.message);
       return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to update reservation(s)' }) };
     }
 
+    // A second click that arrived at the same moment changes nothing and sends nothing
+    if (!changed || !changed.length) return { statusCode: 200, headers, body: JSON.stringify({ success: true, reservationsUpdated: 0, message: 'Already ' + newStatus + '.' }) };
+
     // Send ONE email covering all reservations (use batch version for multi, single for one)
     try {
       if (allReservations.length > 1) {
-        if (approve) await sendApprovedEmailBatch(allReservations);
-        else await sendRejectedEmailBatch(allReservations);
+        if (approve) await sendApprovedEmailBatch(allReservations, await number);
+        else await sendRejectedEmailBatch(allReservations, await number);
       } else {
-        if (approve) await sendApprovedEmail(reservation);
-        else await sendRejectedEmail(reservation);
+        if (approve) await sendApprovedEmail(reservation, await number);
+        else await sendRejectedEmail(reservation, await number);
       }
     } catch (emailErr) {
       console.error('Email error (non-fatal):', emailErr.message);

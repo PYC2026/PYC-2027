@@ -1,4 +1,4 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { readsOnly } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Waiting list for full lodging, shown on the lodging dashboards. Staff only.
@@ -10,8 +10,6 @@ exports.handler = async (event) => {
   };
   if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers, body: '' };
   if (event.httpMethod !== 'GET') return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method not allowed' }) };
-  const denied = await requireAdmin(event, ['admin', 'accommodation']);
-  if (denied) return denied;
   try {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
     const { data, error } = await supabase
@@ -25,3 +23,6 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers, body: JSON.stringify({ success: false, error: 'The waiting list is not set up.' }) };
   }
 };
+
+// Staff login required; the list says which logins may use this.
+exports.handler = readsOnly(['admin', 'accommodation'], exports.handler);

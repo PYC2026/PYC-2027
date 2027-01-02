@@ -1,4 +1,4 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 const SibApiV3Sdk = require('sib-api-v3-sdk');
 
@@ -29,6 +29,7 @@ function buildEmailHtml(innerContent, subtitle) {
 async function sendEmail(toEmail, toName, subject, innerHtml, subtitle) {
   try {
     const defaultClient = SibApiV3Sdk.ApiClient.instance;
+    defaultClient.timeout = 8000;
     const apiKey = defaultClient.authentications['api-key'];
     apiKey.apiKey = process.env.BREVO_API_KEY;
     const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -45,11 +46,7 @@ async function sendEmail(toEmail, toName, subject, innerHtml, subtitle) {
 }
 
 exports.handler = async (event) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first reads, below
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type',
@@ -60,7 +57,7 @@ exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method not allowed' }) };
 
   try {
-    const { groupId, reservationId, approve } = JSON.parse(event.body);
+    const { groupId, reservationId, approve } = JSON.parse(event.body || '{}') || {};
 
     if (!groupId && !reservationId) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'groupId or reservationId required' }) };
@@ -73,7 +70,9 @@ exports.handler = async (event) => {
     if (groupId) query = query.eq('group_id', groupId);
     else query = query.eq('id', reservationId);
 
-    const { data: reservations, error: fetchErr } = await query;
+    const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => query);
+    if (denied) return denied;
+    const { data: reservations, error: fetchErr } = data;
     if (fetchErr || !reservations || reservations.length === 0) {
       return { statusCode: 404, headers, body: JSON.stringify({ error: 'Reservation not found' }) };
     }
@@ -85,10 +84,13 @@ exports.handler = async (event) => {
     if (groupId) updateQuery = updateQuery.eq('group_id', groupId);
     else updateQuery = updateQuery.eq('id', reservationId);
 
-    const { error: updateErr } = await updateQuery;
+    const { data: changed, error: updateErr } = await updateQuery.neq('payment_status', newStatus).select('id');
     if (updateErr) {
       return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to update: ' + updateErr.message }) };
     }
+
+    // A second click changes nothing and sends nothing
+    if (!changed || !changed.length) return { statusCode: 200, headers, body: JSON.stringify({ success: true, message: 'Already ' + newStatus, status: newStatus }) };
 
     // Send email
     const first = reservations[0];

@@ -1,12 +1,7 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { readsOnly } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 exports.handler = async (event) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type',
@@ -21,7 +16,7 @@ exports.handler = async (event) => {
 
     const { data, error } = await supabase
       .from('tent_reservations')
-      .select('id, registration_id, registrant_name, registrant_email, tent_size, members, canopy_number, tent_group_type, status, created_at, group_id, payment_status, payment_method, payment_account, transaction_reference, payment_proof_url, payment_proof_uploaded_at, total_amount, price_per_person, rejection_reason')
+      .select('id, registration_id, registrant_name, registrant_email, tent_size, members, canopy_number, tent_group_type, status, created_at, group_id, payment_status, payment_method, payment_account, transaction_reference, payment_proof_uploaded_at, total_amount, price_per_person, rejection_reason')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -36,5 +31,5 @@ exports.handler = async (event) => {
   }
 };
 
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);
+// Staff login required; the list says which logins may use this.
+exports.handler = readsOnly(['admin', 'accommodation'], exports.handler);

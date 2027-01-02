@@ -36,7 +36,7 @@ exports.handler = async (event) => {
     };
 
     try {
-      const geoResponse = await fetch(`https://ipapi.co/${encodeURIComponent(clientIP)}/json/`);
+      const geoResponse = await fetch(`https://ipapi.co/${encodeURIComponent(clientIP)}/json/`, { signal: AbortSignal.timeout(4000) });
       if (geoResponse.ok) {
         const geoData = await geoResponse.json();
         locationData = {

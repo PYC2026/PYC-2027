@@ -1,4 +1,5 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { requireAdmin, guardedReads } = require('./admin-auth-helper');
+const { chunks } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 const HALLS = {
@@ -14,13 +15,16 @@ const HALLS = {
 
 exports.handler = async (event) => {
   // Staff login required; the list says which logins may use this (admin only when there is no list).
+  let action = '';
   if (event.httpMethod !== 'OPTIONS') {
     // The check-in login may see the rooms and move one person; the rest is for lodging and admin.
-    let action = '';
     try { action = (JSON.parse(event.body || '{}') || {}).action; } catch (e) { /* not JSON */ }
-    const checkinMay = event.httpMethod === 'GET' || action === 'move_member';
-    const denied = await requireAdmin(event, checkinMay ? ['admin', 'accommodation', 'checkin'] : ['admin', 'accommodation']);
-    if (denied) return denied;
+    // The room map, a move and auto-assign check the login together with their first reads, further down.
+    const readsFirst = event.httpMethod === 'GET' || (event.httpMethod === 'POST' && !['reset', 'lock', 'unlock', 'clear_locks'].includes(action));
+    if (!readsFirst) {
+      const denied = await requireAdmin(event, ['admin', 'accommodation']);
+      if (denied) return denied;
+    }
   }
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
@@ -32,14 +36,48 @@ exports.handler = async (event) => {
 
   const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
+  // Registrations by id or by group, in one go (a few requests side by side when the list
+  // is long) instead of one request per group. Throws when a read fails.
+  const PERSON = 'id, first_name, last_name, gender, confirmation_number, group_id, phone';
+  const peopleWhere = async (column, values) => {
+    const parts = await Promise.all(chunks(values, 100).map(part => supabase.from('registrations').select(PERSON).in(column, part).order('id')));
+    parts.forEach(p => { if (p.error) throw new Error('Could not read registrations: ' + p.error.message); });
+    return parts.reduce((all, p) => all.concat(p.data || []), []);
+  };
+
   // GET = retrieve current assignments
   if (event.httpMethod === 'GET') {
     try {
-      const { data: assignments } = await supabase
-        .from('room_assignments')
-        .select('*')
-        .order('hall')
-        .order('room_number');
+      // ?view=rooms: the check-in page only draws the rooms, so it skips the counts and their extra reads
+      if ((event.queryStringParameters || {}).view === 'rooms') {
+        const { denied, data: read } = await guardedReads(event, ['admin', 'accommodation', 'checkin'], () => supabase
+          .from('room_assignments').select('*').order('hall').order('room_number'));
+        if (denied) return denied;
+        const { data, error } = read;
+        if (error) throw new Error(error.message);
+        const byHall = {};
+        (data || []).forEach(a => { (byHall[a.hall] = byHall[a.hall] || []).push(a); });
+        return { statusCode: 200, headers, body: JSON.stringify({ success: true, halls: data && data.length ? byHall : null }) };
+      }
+      // Rooms, dorm reservations and roommate requests, asked for together
+      const { denied, data: first } = await guardedReads(event, ['admin', 'accommodation', 'checkin'], () => Promise.all([
+        supabase
+          .from('room_assignments')
+          .select('*')
+          .order('hall')
+          .order('room_number'),
+        supabase
+          .from('accommodation_reservations')
+          .select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested')
+          .in('payment_status', ['Pending', 'Paid', 'Pending Review', 'Resubmitted'])
+          .in('accommodation_type', ['girls_dorm', 'boys_dorm']), // dorm-only
+        supabase
+          .from('roommate_requests').select('*').eq('status', 'Active')
+      ]));
+      if (denied) return denied;
+      const badRead = first.find(x => x.error); // a failed read must not look like "no rooms yet"
+      if (badRead) throw new Error('Could not read the rooms: ' + badRead.error.message);
+      const [{ data: assignments }, { data: allRes }, { data: requests }] = first;
 
       if (!assignments || assignments.length === 0) {
         return { statusCode: 200, headers, body: JSON.stringify({ success: true, halls: null }) };
@@ -61,22 +99,15 @@ exports.handler = async (event) => {
       // members can't be placed, so they shouldn't count as "assignable" either.
       // This keeps the GET's UNASSIGNED number consistent with what the assignment
       // algorithm actually produces.
-      const { data: allRes } = await supabase
-        .from('accommodation_reservations')
-        .select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested')
-        .in('payment_status', ['Pending', 'Paid', 'Pending Review', 'Resubmitted'])
-        .in('accommodation_type', ['girls_dorm', 'boys_dorm']); // dorm-only
-
       const regIdsForCount = [...new Set((allRes || []).map(r => r.registration_id).filter(Boolean))];
       let assignablePeople = 0;
       let genderlessCount = 0;
       const ghostSpots = []; // surface unplaceable spots so admin can fix them
       const placeablePeople = []; // {registrationId, name, pycNumber, gender, email} — for reconciliation vs saved rooms
+      const knownPeople = new Map(); // id -> everyone read below, used again for the "why unplaced" reasons
       if (regIdsForCount.length > 0) {
-        const { data: primariesForCount } = await supabase
-          .from('registrations')
-          .select('id, first_name, last_name, gender, group_id, confirmation_number')
-          .in('id', regIdsForCount);
+        const primariesForCount = await peopleWhere('id', regIdsForCount);
+        primariesForCount.forEach(p => knownPeople.set(String(p.id), p));
         const primaryMap = {};
         (primariesForCount || []).forEach(r => { primaryMap[r.id] = r; });
 
@@ -86,11 +117,9 @@ exports.handler = async (event) => {
           .map(p => p.group_id))];
         const groupMembersByGroup = {};
         if (groupIds.length > 0) {
-          const { data: gms } = await supabase
-            .from('registrations')
-            .select('id, first_name, last_name, gender, group_id, confirmation_number')
-            .in('group_id', groupIds);
-          (gms || []).forEach(m => {
+          const gms = await peopleWhere('group_id', groupIds);
+          gms.forEach(m => {
+            knownPeople.set(String(m.id), m);
             if (!groupMembersByGroup[m.group_id]) groupMembersByGroup[m.group_id] = [];
             groupMembersByGroup[m.group_id].push(m);
           });
@@ -203,51 +232,21 @@ exports.handler = async (event) => {
         unplacedUnique.push(p);
       }
 
-      // Compute the "why" using a SMALL number of BULK queries (not one-per-person)
-      // so this GET stays fast and never times out. A previous per-person version
-      // could exceed Netlify's limit and return an HTML error page, which surfaced
-      // in Safari as "string did not match the expected pattern" and broke the map.
+      // The "why" comes from the rows read above, so this GET stays fast and never times out.
+      // A previous per-person version could exceed Netlify's limit and return an HTML error
+      // page, which surfaced in Safari as "string did not match the expected pattern".
       const unplacedRegInfo = {}; // id -> { group_id, gender }
-      if (unplacedUnique.length > 0) {
-        try {
-          const { data: regRows } = await supabase
-            .from('registrations')
-            .select('id, group_id, gender')
-            .in('id', unplacedUnique.map(p => p.registrationId));
-          (regRows || []).forEach(r => { unplacedRegInfo[String(r.id)] = { group_id: r.group_id, gender: r.gender }; });
-        } catch (e) { /* leave info empty; generic reasons will be used */ }
-      }
-      const groupIds = [...new Set(Object.values(unplacedRegInfo).map(r => r.group_id).filter(Boolean))];
       const groupGenderCount = {}; const groupSpotCount = {};
-      if (groupIds.length > 0) {
-        try {
-          const { data: members } = await supabase
-            .from('registrations')
-            .select('id, group_id, gender')
-            .in('group_id', groupIds);
-          const memberIdToGroup = {};
-          (members || []).forEach(m => {
-            memberIdToGroup[String(m.id)] = m.group_id;
-            if (m.gender) { const k = m.group_id + '|' + m.gender; groupGenderCount[k] = (groupGenderCount[k] || 0) + 1; }
-          });
-          const memberIds = (members || []).map(m => m.id);
-          if (memberIds.length > 0) {
-            const { data: groupRes } = await supabase
-              .from('accommodation_reservations')
-              .select('spots_requested, accommodation_type, registration_id')
-              .in('registration_id', memberIds)
-              .in('accommodation_type', ['girls_dorm', 'boys_dorm'])
-              .in('payment_status', ['Pending', 'Paid', 'Pending Review', 'Resubmitted']);
-            (groupRes || []).forEach(r => {
-              const gid = memberIdToGroup[String(r.registration_id)];
-              if (!gid) return;
-              const gender = r.accommodation_type === 'girls_dorm' ? 'Female' : 'Male';
-              const k = gid + '|' + gender;
-              groupSpotCount[k] = (groupSpotCount[k] || 0) + (r.spots_requested || 0);
-            });
-          }
-        } catch (e) { /* leave counts empty; generic reasons will be used */ }
-      }
+      knownPeople.forEach((p, id) => {
+        unplacedRegInfo[id] = { group_id: p.group_id, gender: p.gender };
+        if (p.group_id && p.gender) { const k = p.group_id + '|' + p.gender; groupGenderCount[k] = (groupGenderCount[k] || 0) + 1; }
+      });
+      (allRes || []).forEach(r => {
+        const booker = knownPeople.get(String(r.registration_id));
+        if (!booker || !booker.group_id) return;
+        const k = booker.group_id + '|' + (r.accommodation_type === 'girls_dorm' ? 'Female' : 'Male');
+        groupSpotCount[k] = (groupSpotCount[k] || 0) + (r.spots_requested || 0);
+      });
 
       for (const p of unplacedUnique) {
         const info = unplacedRegInfo[String(p.registrationId)] || {};
@@ -287,8 +286,6 @@ exports.handler = async (event) => {
       const totalGhostSpots = ghostSpots.reduce((s, g) => s + (g.spotsRequested - g.spotsPlaced), 0);
 
       // Compute request stats
-      const { data: requests } = await supabase
-        .from('roommate_requests').select('*').eq('status', 'Active');
       const reqStats = computeRequestStats(assignments, requests || []);
 
       return {
@@ -322,7 +319,7 @@ exports.handler = async (event) => {
   let postBody = {};
   try {
     if (event.body) {
-      postBody = JSON.parse(event.body);
+      postBody = JSON.parse(event.body) || {};
       postAction = postBody.action || '';
     }
   } catch (e) {
@@ -332,21 +329,15 @@ exports.handler = async (event) => {
   // RESET = delete only UNLOCKED room assignments (locked rooms are preserved)
   if (postAction === 'reset') {
     try {
-      const { error: delErr } = await supabase
-        .from('room_assignments')
-        .delete()
-        .eq('is_locked', false);
+      const [{ error: delErr }, { count: lockedCount }] = await Promise.all([
+        supabase.from('room_assignments').delete().eq('is_locked', false),
+        supabase.from('room_assignments').select('id', { count: 'exact', head: true }).eq('is_locked', true) // for the message
+      ]);
 
       if (delErr) {
         console.error('Reset error:', delErr.message);
         return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to reset assignments: ' + delErr.message }) };
       }
-
-      // Count remaining locked rooms for informational message
-      const { count: lockedCount } = await supabase
-        .from('room_assignments')
-        .select('*', { count: 'exact', head: true })
-        .eq('is_locked', true);
 
       const msg = lockedCount > 0
         ? 'Unlocked room assignments cleared. ' + lockedCount + ' locked room(s) preserved.'
@@ -447,9 +438,10 @@ exports.handler = async (event) => {
       if (!targetHall || !targetRoomNumber) return { statusCode: 400, headers, body: JSON.stringify({ error: 'targetHall and targetRoomNumber required' }) };
 
       // Find source room (the one currently containing this PYC)
-      const { data: allRooms, error: fetchErr } = await supabase
-        .from('room_assignments')
-        .select('*');
+      const { denied, data: read } = await guardedReads(event, ['admin', 'accommodation', 'checkin'], () => supabase
+        .from('room_assignments').select('id, hall, room_number, members'));
+      if (denied) return denied;
+      const { data: allRooms, error: fetchErr } = read;
       if (fetchErr) {
         return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to load rooms: ' + fetchErr.message }) };
       }
@@ -491,52 +483,17 @@ exports.handler = async (event) => {
       const newTargetMembers = (targetRoom.members || []).slice();
       newTargetMembers.push(memberToMove);
 
-      // If source room becomes empty, delete it. Otherwise update.
-      if (newSourceMembers.length === 0) {
-        const { error: delErr } = await supabase
-          .from('room_assignments')
-          .delete()
-          .eq('id', sourceRoom.id);
-        if (delErr) {
-          return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to delete empty source room: ' + delErr.message }) };
-        }
-      } else {
-        const { error: srcUpdErr } = await supabase
-          .from('room_assignments')
-          .update({ members: newSourceMembers })
-          .eq('id', sourceRoom.id);
-        if (srcUpdErr) {
-          return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to update source room: ' + srcUpdErr.message }) };
-        }
-      }
-
-      // Update target
-      const { error: tgtUpdErr } = await supabase
-        .from('room_assignments')
-        .update({ members: newTargetMembers })
-        .eq('id', targetRoom.id);
-      if (tgtUpdErr) {
-        // Try to restore source on target failure
-        if (newSourceMembers.length === 0) {
-          // Re-create the source row with the person back in it
-          await supabase
-            .from('room_assignments')
-            .insert([{
-              hall: sourceRoom.hall,
-              room_number: sourceRoom.room_number,
-              gender: sourceRoom.gender,
-              members: [memberToMove],
-              is_locked: sourceRoom.is_locked || false
-            }]);
-        } else {
-          // Restore by putting them back
-          newSourceMembers.push(memberToMove);
-          await supabase
-            .from('room_assignments')
-            .update({ members: newSourceMembers })
-            .eq('id', sourceRoom.id);
-        }
-        return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to update target room (changes rolled back): ' + tgtUpdErr.message }) };
+      // Into the new room first, then out of the old one: if the second step fails the person is
+      // listed twice, never lost. Each step only goes ahead if the room still is what was read.
+      const ifSame = (q, room) => q.eq('id', room.id).eq('members', JSON.stringify(room.members)).select('id');
+      const conflict = { statusCode: 409, headers, body: JSON.stringify({ error: 'Someone else just changed that room. Please refresh the map and try again.' }) };
+      const into = await ifSame(supabase.from('room_assignments').update({ members: newTargetMembers }), targetRoom);
+      if (into.error) return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to update target room: ' + into.error.message }) };
+      if (!into.data.length) return conflict;
+      const out = await ifSame(newSourceMembers.length ? supabase.from('room_assignments').update({ members: newSourceMembers }) : supabase.from('room_assignments').delete(), sourceRoom);
+      if (out.error || !out.data.length) {
+        await supabase.from('room_assignments').update({ members: targetRoom.members }).eq('id', targetRoom.id).eq('members', JSON.stringify(newTargetMembers));
+        return out.error ? { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to update source room (changes rolled back): ' + out.error.message }) } : conflict;
       }
 
       return {
@@ -567,24 +524,40 @@ exports.handler = async (event) => {
     // Earlier this filter was missing 'Resubmitted' which caused some real
     // reservations to be silently dropped — surfacing as a gap between the
     // Overview's reserved count and the Room Map's placed count.
-    const { data: reservations } = await supabase
-      .from('accommodation_reservations')
-      .select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested, payment_status')
-      .in('payment_status', ['Pending', 'Paid', 'Pending Review', 'Resubmitted'])
-      .in('accommodation_type', ['girls_dorm', 'boys_dorm']); // dorm-only; camping handled by tent_reservations table
+    // Roommate requests and locked rooms are needed further down; all three are asked for together.
+    const { denied, data: reads } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
+      supabase
+        .from('accommodation_reservations')
+        .select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested, payment_status')
+        .in('payment_status', ['Pending', 'Paid', 'Pending Review', 'Resubmitted'])
+        .in('accommodation_type', ['girls_dorm', 'boys_dorm']), // dorm-only; camping handled by tent_reservations table
+      supabase
+        .from('roommate_requests').select('*').eq('status', 'Active'),
+      supabase
+        .from('room_assignments')
+        .select('*')
+    ]));
+    if (denied) return denied;
+    // Saving replaces every room, so nothing may go on with a list that failed to load.
+    const failedRead = reads.find(x => x.error);
+    if (failedRead) throw new Error('Could not read the current data, so nothing was changed: ' + failedRead.error.message);
+    const [{ data: reservations }, { data: requests }, { data: savedRooms }] = reads;
+    const lockedRoomRecords = (savedRooms || []).filter(r => r.is_locked === true);
 
     if (!reservations || reservations.length === 0) {
       return { statusCode: 200, headers, body: JSON.stringify({ success: false, error: 'No dorm reservations to assign.' }) };
     }
 
     const regIds = [...new Set(reservations.map(r => r.registration_id).filter(Boolean))];
-    const { data: registrations } = await supabase
-      .from('registrations')
-      .select('id, first_name, last_name, gender, confirmation_number, group_id, phone')
-      .in('id', regIds);
+    const registrations = await peopleWhere('id', regIds);
 
     const regMap = {};
-    (registrations || []).forEach(r => { regMap[r.id] = r; });
+    registrations.forEach(r => { regMap[r.id] = r; });
+
+    // Everyone in the groups those people belong to, read once and used by both steps below.
+    const membersByGroup = {};
+    (await peopleWhere('group_id', [...new Set(registrations.map(r => r.group_id).filter(Boolean))]))
+      .forEach(m => { (membersByGroup[m.group_id] = membersByGroup[m.group_id] || []).push(m); });
 
     // Build people list — expand groups into individual members.
     // Also track "ghost spots": reservation spots that can't be turned into placeable
@@ -626,11 +599,8 @@ exports.handler = async (event) => {
 
       // Check if this is a group registration with multiple spots
       if (reg.group_id && res.spots_requested > 1) {
-        // Fetch all members in this group
-        const { data: groupMembers } = await supabase
-          .from('registrations')
-          .select('id, first_name, last_name, gender, confirmation_number, phone')
-          .eq('group_id', reg.group_id);
+        // All members in this group
+        const groupMembers = membersByGroup[reg.group_id];
 
         // Filter to ONLY members whose gender matches this reservation's dorm type.
         // Members of the opposite gender belong to a different reservation (the group's
@@ -748,10 +718,7 @@ exports.handler = async (event) => {
 
       const groupIdsToCheck = [...new Set(Object.keys(groupSpots).map(k => k.split('|')[0]))];
       for (const gid of groupIdsToCheck) {
-        const { data: gMembers } = await supabase
-          .from('registrations')
-          .select('id, first_name, last_name, gender, confirmation_number, phone')
-          .eq('group_id', gid);
+        const gMembers = membersByGroup[gid];
         for (const g of ['Female', 'Male']) {
           const paidSpots = groupSpots[gid + '|' + g] || 0;
           if (paidSpots <= 0) continue;
@@ -779,21 +746,13 @@ exports.handler = async (event) => {
     const males = people.filter(p => p.gender === 'Male');
     const females = people.filter(p => p.gender === 'Female');
 
-    // 2. Get roommate requests
-    const { data: requests } = await supabase
-      .from('roommate_requests').select('*').eq('status', 'Active');
-
+    // 2. Roommate requests (read above)
     const maleRequests = (requests || []).filter(r => r.requester_gender === 'Male');
     const femaleRequests = (requests || []).filter(r => r.requester_gender === 'Female');
 
     // Load existing locked groups and convert them to synthetic roommate requests.
     // A "locked group" is a room currently flagged is_locked=true — its members
     // form an inseparable unit that must stay together but can move between rooms.
-    const { data: lockedRoomRecords } = await supabase
-      .from('room_assignments')
-      .select('*')
-      .eq('is_locked', true);
-
     const lockedGroups = []; // each: { gender, members: [{name, pycNumber, registrationId}] }
     (lockedRoomRecords || []).forEach(lr => {
       const mbrs = Array.isArray(lr.members) ? lr.members : [];
@@ -941,90 +900,28 @@ exports.handler = async (event) => {
       } catch (e) { console.error('Claude optimize skipped:', e.message); }
     }
 
-    // 5. Save to database — wipe ALL existing assignments and insert fresh.
-    // Lock state is now stored as a property on each room (preserved through
-    // the synthetic-request path above for any locked groups).
-    console.log('[auto-assign] Step 5: saving to database');
-
+    // 5. Save. The new map replaces the old one in ONE statement (a room that existed keeps its row,
+    // a new one gets a new row), and only then rooms that are no longer used are removed. If anything
+    // fails or times out before that statement, the old map is still there, untouched.
     const allRooms = [...maleRooms, ...femaleRooms];
-    console.log('[auto-assign] allRooms.length =', allRooms.length);
-
-    // Get current room count first so we know if delete worked
-    const { count: beforeDelCount, error: countErr } = await supabase
-      .from('room_assignments')
-      .select('*', { count: 'exact', head: true });
-    if (countErr) {
-      console.error('[auto-assign] Count before delete failed:', countErr.message);
-    } else {
-      console.log('[auto-assign] Existing rows before delete:', beforeDelCount);
+    const idOf = {};
+    savedRooms.forEach(r => { idOf[r.hall + '|' + r.room_number] = idOf[r.hall + '|' + r.room_number] || r.id; });
+    const payload = allRooms.map(r => {
+      const id = idOf[r.hall + '|' + r.room_number];
+      return Object.assign(id ? { id } : {}, { hall: r.hall, room_number: r.room_number, gender: r.gender, members: r.members, capacity: r.capacity || 4, is_locked: !!r.is_locked });
+    });
+    if (payload.length) {
+      const { data: kept, error: saveErr } = await supabase.from('room_assignments')
+        .upsert(payload, { onConflict: 'id', defaultToNull: false }).select('id');
+      if (saveErr) throw new Error('Failed to save, the old room map was kept: ' + saveErr.message);
+      if (!kept || kept.length !== payload.length) throw new Error('Save verification failed: ' + (kept || []).length + ' of ' + payload.length + ' rooms were saved.');
     }
-
-    // Delete all existing rows. Use gte('room_number', 0) — matches every row since
-    // room numbers are positive integers. The previous .not('id', 'is', null) syntax
-    // was unreliable on some Supabase versions.
-    const { error: delErr, count: deletedCount } = await supabase
-      .from('room_assignments')
-      .delete({ count: 'exact' })
-      .gte('room_number', 0);
-
-    if (delErr) {
-      console.error('[auto-assign] DELETE failed:', delErr.message);
-      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to clear existing assignments: ' + delErr.message }) };
-    }
-    console.log('[auto-assign] Deleted', deletedCount, 'existing rows');
-
-    // Verify the delete actually emptied the table
-    const { count: afterDelCount } = await supabase
-      .from('room_assignments')
-      .select('*', { count: 'exact', head: true });
-    console.log('[auto-assign] Rows remaining after delete:', afterDelCount);
-    if (afterDelCount && afterDelCount > 0) {
-      console.error('[auto-assign] DELETE did not clear the table! ' + afterDelCount + ' rows remain.');
-      return {
-        statusCode: 500, headers,
-        body: JSON.stringify({
-          error: 'Failed to clear existing assignments — ' + afterDelCount + ' rows remain after delete. This usually means a database permission issue. Check Supabase RLS policies on the room_assignments table.'
-        })
-      };
-    }
-
-    if (allRooms.length > 0) {
-      const insertPayload = allRooms.map(r => ({
-        hall: r.hall,
-        room_number: r.room_number,
-        gender: r.gender,
-        members: r.members,
-        capacity: r.capacity || 4,
-        is_locked: !!r.is_locked
-      }));
-      console.log('[auto-assign] Inserting', insertPayload.length, 'rows');
-
-      const { data: insertedData, error: insertErr } = await supabase
-        .from('room_assignments')
-        .insert(insertPayload)
-        .select();
-
-      if (insertErr) {
-        console.error('[auto-assign] INSERT failed:', insertErr && insertErr.message);
-        return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to save assignments: ' + insertErr.message }) };
-      }
-      console.log('[auto-assign] Insert returned', (insertedData || []).length, 'rows');
-
-      // Read-back verification: query the table again and confirm rows are there
-      const { count: finalCount } = await supabase
-        .from('room_assignments')
-        .select('*', { count: 'exact', head: true });
-      console.log('[auto-assign] Final row count in database:', finalCount);
-
-      if (!finalCount || finalCount < insertPayload.length) {
-        console.error('[auto-assign] VERIFICATION FAILED: expected ' + insertPayload.length + ' rows, found ' + (finalCount || 0));
-        return {
-          statusCode: 500, headers,
-          body: JSON.stringify({
-            error: 'Save verification failed: tried to insert ' + insertPayload.length + ' rooms but only ' + (finalCount || 0) + ' are present after the insert. The assignments did not persist. This is usually a database permission (RLS) issue.'
-          })
-        };
-      }
+    const used = new Set(payload.map(r => r.id).filter(Boolean));
+    const leftover = savedRooms.filter(r => !used.has(r.id)).map(r => r.id);
+    if (leftover.length) {
+      const gone = await Promise.all(chunks(leftover, 100).map(ids => supabase.from('room_assignments').delete().in('id', ids)));
+      const bad = gone.find(x => x.error);
+      if (bad) throw new Error('The new rooms are saved, but old rooms could not be removed. Please run it again: ' + bad.error.message);
     }
 
     console.log('[auto-assign] Save complete and verified');
@@ -1375,6 +1272,7 @@ async function optimizeWithClaude(maleRooms, femaleRooms, males, females, reques
   try {
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
+      signal: AbortSignal.timeout(8000),
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': apiKey,
@@ -1458,6 +1356,3 @@ JSON only, no explanation.`
   }
   return null;
 }
-
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

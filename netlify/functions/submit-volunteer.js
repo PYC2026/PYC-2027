@@ -126,20 +126,20 @@ exports.handler = async (event) => {
     const roleNames = v.roles.map(r => ROLES[r]);
     const dayNames = v.availability.map(d => DAYS[d]);
 
-    // Telegram (non-fatal)
-    try {
+    // Telegram and the confirmation email, together (both non-fatal)
+    const sendTelegram = async () => { try {
       const botToken = process.env.TELEGRAM_BOT_TOKEN, chatId = process.env.TELEGRAM_CHAT_ID;
       if (botToken && chatId) {
         await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(5000),
           body: JSON.stringify({ chat_id: chatId, text: `${testing ? 'TEST: ' : ''}🙋 New volunteer: ${name} (${v.age}) — ${roleNames.join(', ')}` })
         });
       }
-    } catch (e) { console.error('Telegram error (non-fatal):', e.message); }
+    } catch (e) { console.error('Telegram error (non-fatal):', e.message); } };
 
-    // Confirmation email (non-fatal)
-    try {
+    const sendEmail = async () => { try {
       if (process.env.BREVO_API_KEY) {
+        SibApiV3Sdk.ApiClient.instance.timeout = 8000; // a slow mail service must not hold up the answer
         SibApiV3Sdk.ApiClient.instance.authentications['api-key'].apiKey = process.env.BREVO_API_KEY;
         const api = new SibApiV3Sdk.TransactionalEmailsApi();
         await api.sendTransacEmail({
@@ -168,7 +168,8 @@ exports.handler = async (event) => {
             </div></body></html>`
         });
       }
-    } catch (e) { console.error('Volunteer email error (non-fatal):', e.message); }
+    } catch (e) { console.error('Volunteer email error (non-fatal):', e.message); } };
+    await Promise.all([sendTelegram(), sendEmail()]);
 
     return reply(200, testing ? { success: true, testing: true, notSaved } : { success: true });
   } catch (error) {

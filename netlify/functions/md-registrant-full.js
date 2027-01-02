@@ -1,4 +1,4 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { readsOnly } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Unified registrant lookup for the master dashboard.
@@ -11,11 +11,6 @@ const { createClient } = require('@supabase/supabase-js');
 //   POST { registrationId: "uuid" } → returns full details for one person
 
 exports.handler = async (event) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event);
-    if (denied) return denied;
-  }
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -126,120 +121,65 @@ async function searchRegistrants(supabase, headers, query) {
 }
 
 async function getFullDetails(supabase, headers, registrationId) {
-  // Load the registrant
-  const { data: reg, error: regErr } = await supabase
-    .from('registrations')
-    .select('*')
-    .eq('id', registrationId)
-    .single();
-
+  // Asked for in two rounds instead of one after another: first what only needs the id, then what
+  // needs the person's email or group. A part that fails is logged and left empty; the rest still shows.
+  const table = name => supabase.from(name).select('*');
+  const load = async (what, query) => {
+    if (!query) return [];
+    try {
+      const { data, error } = await query;
+      if (error) console.error(what + ' error:', error.message);
+      return data || [];
+    } catch (e) { console.error(what + ' error:', e.message); return []; }
+  };
+  const [{ data: reg, error: regErr }, dormById, tentsById, activeTents, allReqs] = await Promise.all([
+    table('registrations').eq('id', registrationId).single(),
+    load('Dorm res', table('accommodation_reservations').eq('registration_id', registrationId)),
+    load('Tent res', table('tent_reservations').eq('registration_id', registrationId)),
+    load('Tent res', table('tent_reservations').eq('status', 'Active')),
+    load('Roommate', table('roommate_requests').eq('status', 'Active'))
+  ]);
   if (regErr || !reg) {
     return { statusCode: 404, headers, body: JSON.stringify({ error: 'Registrant not found' }) };
   }
 
-  // Load conference registration group members if part of a group
-  let registrationGroup = null;
-  if (reg.group_id) {
-    const { data: group } = await supabase
+  const email = (reg.email || '').toLowerCase();
+  const byEmail = email.replace(/[\\%_]/g, '\\$&'); // "_" in an address is a letter here, not "any letter"
+  const [group, dormByEmail, tentsByEmail] = await Promise.all([
+    load('Group', reg.group_id && supabase
       .from('registrations')
       .select('id, first_name, last_name, email, gender, age, confirmation_number, payment_status, is_primary, checked_in, tshirt_size, meal_plan')
       .eq('group_id', reg.group_id)
-      .order('is_primary', { ascending: false });
-    if (group && group.length > 0) registrationGroup = group;
-  }
+      .order('is_primary', { ascending: false })),
+    load('Dorm res', email && table('accommodation_reservations').ilike('registrant_email', byEmail)),
+    load('Tent res', email && table('tent_reservations').ilike('registrant_email', byEmail))
+  ]);
 
-  // Load dorm reservations — match by registration_id OR email
-  const email = (reg.email || '').toLowerCase();
-  let dormReservations = [];
-  try {
-    const { data: byId } = await supabase
-      .from('accommodation_reservations')
-      .select('*')
-      .eq('registration_id', registrationId);
-    if (byId) dormReservations = byId;
-    if (email) {
-      const { data: byEmail } = await supabase
-        .from('accommodation_reservations')
-        .select('*')
-        .ilike('registrant_email', email);
-      if (byEmail) {
-        const existingIds = new Set(dormReservations.map(function(r) { return r.id; }));
-        byEmail.forEach(function(r) {
-          if (!existingIds.has(r.id)) dormReservations.push(r);
-        });
-      }
-    }
-  } catch (e) { console.error('Dorm res error:', e.message); }
+  const registrationGroup = group.length > 0 ? group : null;
+  const addNew = function(list, more) {
+    const have = new Set(list.map(function(r) { return r.id; }));
+    return list.concat(more.filter(function(r) { return !have.has(r.id); }));
+  };
+  const hasPyc = function(members) {
+    const pyc = (reg.confirmation_number || '').toUpperCase();
+    return !!pyc && Array.isArray(members) && members.some(function(m) { return m.pycNumber && m.pycNumber.toUpperCase() === pyc; });
+  };
 
-  // Load tent reservations — as booker (registration_id) or as a member (by PYC in members[])
-  let tentReservations = [];
-  try {
-    const { data: tentsByRegId } = await supabase
-      .from('tent_reservations')
-      .select('*')
-      .eq('registration_id', registrationId);
-    if (tentsByRegId) tentReservations = tentsByRegId;
-    if (email) {
-      const { data: tentsByEmail } = await supabase
-        .from('tent_reservations')
-        .select('*')
-        .ilike('registrant_email', email);
-      if (tentsByEmail) {
-        const existingIds = new Set(tentReservations.map(function(r) { return r.id; }));
-        tentsByEmail.forEach(function(r) {
-          if (!existingIds.has(r.id)) tentReservations.push(r);
-        });
-      }
-    }
-    // Also find tents where this person is a MEMBER (not the booker)
-    if (reg.confirmation_number) {
-      const targetPyc = reg.confirmation_number.toUpperCase();
-      const { data: allTents } = await supabase
-        .from('tent_reservations')
-        .select('*')
-        .eq('status', 'Active');
-      if (allTents) {
-        const existingIds = new Set(tentReservations.map(function(r) { return r.id; }));
-        allTents.forEach(function(t) {
-          if (existingIds.has(t.id)) return;
-          const members = Array.isArray(t.members) ? t.members : [];
-          if (members.some(function(m) { return m.pycNumber && m.pycNumber.toUpperCase() === targetPyc; })) {
-            tentReservations.push(t);
-          }
-        });
-      }
-    }
-  } catch (e) { console.error('Tent res error:', e.message); }
+  // Dorm: by registration or by email. Tents: the same, and tents where this person is a member.
+  const dormReservations = addNew(dormById, dormByEmail);
+  const tentReservations = addNew(addNew(tentsById, tentsByEmail), activeTents.filter(function(t) { return hasPyc(t.members); }));
 
   // Roommate requests — as requester or member
   let roommateAsRequester = null;
   let roommateAsMember = null;
-  try {
-    const { data: allReqs } = await supabase
-      .from('roommate_requests')
-      .select('*')
-      .eq('status', 'Active');
-    if (allReqs) {
-      for (const rr of allReqs) {
-        if (rr.requester_registration_id === registrationId) {
-          roommateAsRequester = rr;
-          continue;
-        }
-        if (reg.confirmation_number && rr.requester_pyc &&
-            rr.requester_pyc.toUpperCase() === reg.confirmation_number.toUpperCase()) {
-          roommateAsRequester = rr;
-          continue;
-        }
-        const members = Array.isArray(rr.requested_members) ? rr.requested_members : [];
-        if (reg.confirmation_number) {
-          const pyc = reg.confirmation_number.toUpperCase();
-          if (members.some(function(m) { return m.pycNumber && m.pycNumber.toUpperCase() === pyc; })) {
-            roommateAsMember = rr;
-          }
-        }
-      }
+  allReqs.forEach(function(rr) {
+    if (rr.requester_registration_id === registrationId ||
+        (reg.confirmation_number && rr.requester_pyc && rr.requester_pyc.toUpperCase() === reg.confirmation_number.toUpperCase())) {
+      roommateAsRequester = rr;
+    } else if (hasPyc(rr.requested_members)) {
+      roommateAsMember = rr;
     }
-  } catch (e) { console.error('Roommate error:', e.message); }
+  });
 
   return {
     statusCode: 200,
@@ -256,5 +196,8 @@ async function getFullDetails(supabase, headers, registrationId) {
   };
 }
 
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
+// Staff login required; the list says which logins may use this.
+exports.handler = readsOnly(['admin'], exports.handler);
+
+// Turn payment-screenshot addresses into short-lived signed links (private bucket), only once the login has passed.
 exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

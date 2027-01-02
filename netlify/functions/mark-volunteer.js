@@ -1,4 +1,5 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
+const { readRooms, readRequests, removePerson } = require('./lodging-cleanup');
 const { createClient } = require('@supabase/supabase-js');
 
 // Admin tool: mark an accommodation (dorm) reservation as 'Volunteer'.
@@ -24,11 +25,7 @@ const { createClient } = require('@supabase/supabase-js');
 const FREED_FROM_STATUSES = ['Pending', 'Paid', 'Pending Review', 'Resubmitted'];
 
 exports.handler = async (event) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first reads, below
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -40,7 +37,7 @@ exports.handler = async (event) => {
 
   try {
     let parsed;
-    try { parsed = JSON.parse(event.body); } catch (e) {
+    try { parsed = JSON.parse(event.body) || {}; } catch (e) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid request' }) };
     }
 
@@ -51,12 +48,12 @@ exports.handler = async (event) => {
 
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
-    // Fetch the reservation
-    const { data: res, error: resErr } = await supabase
-      .from('accommodation_reservations')
-      .select('*')
-      .eq('id', reservationId)
-      .single();
+    // The login, the reservation, the rooms and the roommate groups, asked for together
+    const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
+      supabase.from('accommodation_reservations').select('*').eq('id', reservationId).single(), readRooms(supabase), readRequests(supabase)]));
+    if (denied) return denied;
+    const [{ data: res, error: resErr }, { data: rooms, error: roomErr }, { data: requests, error: reqErr }] = data;
+    if (roomErr || reqErr) throw new Error((roomErr || reqErr).message); // nothing changed yet
 
     if (resErr || !res) {
       return { statusCode: 404, headers, body: JSON.stringify({ error: 'Reservation not found' }) };
@@ -81,105 +78,15 @@ exports.handler = async (event) => {
     const spotsToFree = parseInt(res.spots_requested, 10) || 0;
 
     // Resolve the registrant's PYC for cleanup work
-    let pyc = '';
-    if (res.registration_id) {
-      const { data: reg } = await supabase
-        .from('registrations')
-        .select('confirmation_number')
-        .eq('id', res.registration_id)
-        .single();
-      if (reg) pyc = (reg.confirmation_number || '').toUpperCase();
-    }
-
-    // === 1. Set status to Volunteer ===
-    const { error: updErr } = await supabase
-      .from('accommodation_reservations')
-      .update({ payment_status: 'Volunteer' })
-      .eq('id', reservationId);
-    if (updErr) {
-      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to update reservation: ' + updErr.message }) };
-    }
-
-    // === 2. Free the spots back into availability ===
-    let freedSpots = 0;
-    if (shouldFreeSpots && spotsToFree > 0) {
-      const { data: avail } = await supabase
-        .from('accommodation_availability')
-        .select('spots_remaining, total_spots')
-        .eq('id', res.accommodation_type)
-        .single();
-      if (avail) {
-        let newRemaining = (avail.spots_remaining || 0) + spotsToFree;
-        // Never exceed total_spots (defensive clamp)
-        if (avail.total_spots != null && newRemaining > avail.total_spots) {
-          newRemaining = avail.total_spots;
-        }
-        const { error: freeErr } = await supabase
-          .from('accommodation_availability')
-          .update({ spots_remaining: newRemaining })
-          .eq('id', res.accommodation_type);
-        if (!freeErr) freedSpots = spotsToFree;
-      }
-    }
-
-    // === 3. Remove from room assignments ===
-    let roomsModified = 0;
-    if (pyc) {
-      const { data: rooms } = await supabase.from('room_assignments').select('*');
-      for (const room of (rooms || [])) {
-        const members = room.members || [];
-        const hasMember = members.some(function(m) { return (m.pycNumber || '').toUpperCase() === pyc; });
-        if (!hasMember) continue;
-        const filtered = members.filter(function(m) { return (m.pycNumber || '').toUpperCase() !== pyc; });
-        if (filtered.length === 0) {
-          const { error: delErr } = await supabase.from('room_assignments').delete().eq('id', room.id);
-          if (!delErr) roomsModified++;
-        } else {
-          const { error: rUpdErr } = await supabase.from('room_assignments').update({ members: filtered }).eq('id', room.id);
-          if (!rUpdErr) roomsModified++;
-        }
-      }
-    }
-
-    // === 4. Cleanup roommate requests ===
-    let roommateRequestsModified = 0;
-    if (pyc) {
-      // Owned requests — promote a member or cancel
-      const { data: ownedRequests } = await supabase
-        .from('roommate_requests').select('*')
-        .eq('requester_pyc', pyc).eq('status', 'Active');
-      for (const req of (ownedRequests || [])) {
-        const members = req.requested_members || [];
-        const promotable = members.find(function(m) { return m && m.pycNumber; });
-        if (promotable) {
-          const newMembers = members.filter(function(m) { return m !== promotable; });
-          let newGender = req.requester_gender, newEmail = req.requester_email;
-          const { data: newReg } = await supabase
-            .from('registrations').select('email, gender')
-            .eq('confirmation_number', promotable.pycNumber).single();
-          if (newReg) { newEmail = newReg.email || newEmail; newGender = newReg.gender || newGender; }
-          const { error: pErr } = await supabase.from('roommate_requests').update({
-            requester_name: promotable.name || '', requester_pyc: promotable.pycNumber,
-            requester_email: newEmail, requester_gender: newGender, requested_members: newMembers
-          }).eq('id', req.id);
-          if (!pErr) roommateRequestsModified++;
-        } else {
-          const { error: cErr } = await supabase.from('roommate_requests').update({ status: 'Cancelled' }).eq('id', req.id);
-          if (!cErr) roommateRequestsModified++;
-        }
-      }
-      // Member of someone else's request
-      const { data: allActive } = await supabase
-        .from('roommate_requests').select('*').eq('status', 'Active');
-      for (const req of (allActive || [])) {
-        if (req.requester_pyc && req.requester_pyc.toUpperCase() === pyc) continue;
-        const members = req.requested_members || [];
-        if (!members.some(function(m) { return (m.pycNumber || '').toUpperCase() === pyc; })) continue;
-        const filtered = members.filter(function(m) { return (m.pycNumber || '').toUpperCase() !== pyc; });
-        const { error: mErr } = await supabase.from('roommate_requests').update({ requested_members: filtered }).eq('id', req.id);
-        if (!mErr) roommateRequestsModified++;
-      }
-    }
+    const [{ data: reg }, { error: updErr }] = await Promise.all([
+      res.registration_id ? supabase.from('registrations').select('confirmation_number').eq('id', res.registration_id).maybeSingle() : { data: null },
+      supabase.from('accommodation_reservations').update({ payment_status: 'Volunteer' }).eq('id', reservationId)
+    ]);
+    if (updErr) return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to update reservation: ' + updErr.message }) };
+    // accommodation_availability is a view that counts reservations, so the new status frees the spot by itself.
+    const freedSpots = shouldFreeSpots ? spotsToFree : 0;
+    const pyc = ((reg && reg.confirmation_number) || '').toUpperCase();
+    const { roomsModified, roommateRequestsModified } = pyc ? await removePerson(supabase, pyc, rooms, requests) : { roomsModified: 0, roommateRequestsModified: 0 };
 
     return {
       statusCode: 200,

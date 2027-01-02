@@ -13,12 +13,17 @@
     <meta property="og:image" content="https://pyc2027.netlify.app/img/theme/share.jpg">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bebas-neue-latin.woff2" crossorigin>
     <link rel="preload" as="image" href="/img/theme/banner.webp" media="(min-width: 900px) and (min-aspect-ratio: 3/2)">
     <link rel="preload" as="image" href="/img/theme/abide.webp" media="not all and (min-width: 900px) and (min-aspect-ratio: 3/2)">
     <style>
+        /* The site's own copies of the fonts (public/fonts), so pages don't wait for Google Fonts.
+           The browser only downloads the files whose letters a page uses. */
+        @font-face { font-family: "Bebas Neue"; font-weight: 400; font-display: swap; src: url(/fonts/bebas-neue-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+        @font-face { font-family: "Bebas Neue"; font-weight: 400; font-display: swap; src: url(/fonts/bebas-neue-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20B0, U+20B2-20C0, U+2113; }
+        @font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url(/fonts/inter-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+        @font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url(/fonts/inter-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20B0, U+20B2-20C0, U+2113; }
+        @font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url(/fonts/inter-peso.woff2) format("woff2"); unicode-range: U+20B1; }
         /* ---------- Tokens (change the look of the whole page here) ---------- */
         :root {
             --bg: #4c4555;
@@ -130,7 +135,7 @@
         .shutter-reveal { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform; transform: scale(1.18); }
         .shutter-slats { position: absolute; inset: 0; display: flex; }
         .slat { position: relative; height: 100%; overflow: hidden; will-change: transform; }
-        .slat-img { position: absolute; top: 0; bottom: 0; background-size: cover; background-position: center; background-image: url('/img/meals-team.jpg'); }
+        .slat-img { position: absolute; top: 0; bottom: 0; background-size: cover; background-position: center; }
         .shutter-shade { position: absolute; inset: 0; background: #1f1a25; opacity: 0.45; pointer-events: none; }
         .shutter-grad { position: absolute; left: 0; right: 0; bottom: 0; height: 66.6667%; pointer-events: none;
             background: linear-gradient(to top, rgba(38,32,45,0.65), rgba(38,32,45,0.25), rgba(38,32,45,0)); }
@@ -351,7 +356,6 @@
      EVERYTHING EDITABLE ABOUT THE 2027 EVENT LIVES IN THIS BLOCK.
      Empty values show "To be announced" and hide the countdown.
      ============================================================ -->
-<script src="/registration-switch.js?v=4"></script>
 <script>
     var PYC = {
         year: '2027',
@@ -370,7 +374,7 @@
 
 <header class="gnav" id="gnav">
     <div class="gnav-inner">
-        <a href="#top" class="brand"><img src="/img/pyc-logo.png" alt="PYC logo"><span>PYC <span data-cfg="year">2027</span></span></a>
+        <a href="#top" class="brand"><img src="/img/pyc-logo.png" width="900" height="413" alt="PYC logo"><span>PYC <span data-cfg="year">2027</span></span></a>
         <ul class="gnav-links">
             <li><a href="#details">Details</a></li>
             <li><a href="#theme">Theme</a></li>
@@ -387,14 +391,14 @@
 <main id="top">
     <!-- Official PYC 2027 banner -->
     <section class="banner" aria-label="PYC 2027: Abide">
-        <img class="full" src="/img/theme/banner.webp" width="2400" height="1067" alt="Continually abiding. Abide. John 15:4. June 2 to 6, 2027. Philippine Youth for Christ. Davao, Mindanao.">
-        <img class="leaf l" src="/img/theme/leaves-left.webp" alt=""><img class="leaf r" src="/img/theme/leaves-right.webp" alt="">
+        <img class="full" loading="lazy" src="/img/theme/banner.webp" width="2400" height="1067" alt="Continually abiding. Abide. John 15:4. June 2 to 6, 2027. Philippine Youth for Christ. Davao, Mindanao.">
+        <img class="leaf l" loading="lazy" src="/img/theme/leaves-left.webp" alt=""><img class="leaf r" loading="lazy" src="/img/theme/leaves-right.webp" alt="">
         <h1 class="vh">PYC 2027: Abide</h1>
-        <img class="mark" src="/img/theme/abide.webp" width="1000" height="427" alt="Abide, with the words continually abiding and a lit candle for the letter i">
+        <img class="mark" loading="lazy" src="/img/theme/abide.webp" width="1000" height="427" alt="Abide, with the words continually abiding and a lit candle for the letter i">
         <div class="facts-row">
             <div>John 15:4<br>June 2&ndash;6, 2027</div>
             <div>Davao<br>Mindanao</div>
-            <div class="org"><img src="/img/pyc-logo.png" alt="">Philippine Youth for Christ</div>
+            <div class="org"><img src="/img/pyc-logo.png" width="900" height="413" alt="">Philippine Youth for Christ</div>
         </div>
         <div class="cta-row">
             <a class="pill" href="/register-v2" data-register>Register now</a>
@@ -405,7 +409,7 @@
     <!-- Hero: SlatShutterHero (props live in the SHUTTER block in the script below) -->
     <section class="shutter" id="hero">
         <div class="shutter-stage">
-            <img class="shutter-reveal" src="/img/prayer.jpg" alt="Hundreds of young people praying together in the conference hall">
+            <img class="shutter-reveal" alt="Hundreds of young people praying together in the conference hall">
             <div class="shutter-slats" id="slats" role="img" aria-label="PYC volunteers smiling together at the meals table"></div>
             <div class="shutter-shade" id="shutterShade"></div>
             <div class="shutter-grad"></div>
@@ -529,7 +533,7 @@
             <h2 class="rv">Discover PYC.</h2>
             <p class="lead rv d1">Watch this video to learn more about who we are and what PYC is all about.</p>
             <div class="video-frame" data-tilt>
-                <iframe src="https://www.facebook.com/plugins/video.php?height=314&amp;href=https%3A%2F%2Fwww.facebook.com%2Fphilippineyouthforchrist%2Fvideos%2F586692164264114%2F&amp;show_text=false&amp;width=560&amp;t=0"
+                <iframe data-src="https://www.facebook.com/plugins/video.php?height=314&amp;href=https%3A%2F%2Fwww.facebook.com%2Fphilippineyouthforchrist%2Fvideos%2F586692164264114%2F&amp;show_text=false&amp;width=560&amp;t=0"
                     title="Discover PYC video" scrolling="no" allowfullscreen="true"
                     allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" loading="lazy"></iframe>
             </div>
@@ -595,7 +599,7 @@
 
 <footer id="contact">
     <div class="wrap">
-        <img class="foot-logo" src="/img/pyc-logo.png" alt="Philippine Youth for Christ logo" loading="lazy">
+        <img class="foot-logo" src="/img/pyc-logo.png" width="900" height="413" alt="Philippine Youth for Christ logo" loading="lazy">
         <div class="foot-grid">
             <div>
                 <h4>The Spirit of PYC</h4>
@@ -605,7 +609,7 @@
             <div>
                 <h4>Links</h4>
                 <a href="/register-v2" data-register>Register</a>
-                <a href="/PYC_2026_Minor_Waiver.pdf" target="_blank" rel="noopener">Minor Waiver Form</a>
+                <a href="/PYC_2027_Minor_Waiver.pdf" target="_blank" rel="noopener">Minor Waiver Form</a>
                 <a href="#details">Details</a>
                 <a href="#theme">Theme</a>
                 <a href="#video">Video</a>
@@ -626,6 +630,7 @@
     </div>
 </footer>
 
+<script src="/registration-switch.js?v=4"></script>
 <script>
 (function () {
     // ---- Fill event details from PYC config ----
@@ -684,6 +689,19 @@
         }
     }
 
+    // ---- The gallery's hidden photos start at the first touch of the strip, not one by one on arrival ----
+    var rail = document.getElementById('rail');
+    var railPhotos = function () { rail.querySelectorAll('img[loading="lazy"]').forEach(function (im) { im.loading = 'eager'; }); };
+    ['touchstart', 'pointerenter', 'scroll'].forEach(function (ev) { rail.addEventListener(ev, railPhotos, { passive: true, once: true }); });
+
+    // ---- Facebook's video player is heavy, so it starts when the video is about one screen away ----
+    var video = document.querySelector('.video-frame iframe');
+    var playVideo = function () { if (!video.src) video.src = video.getAttribute('data-src'); };
+    if ('IntersectionObserver' in window) {
+        var near = new IntersectionObserver(function (seen) { if (seen.some(function (s) { return s.isIntersecting; })) { near.disconnect(); playVideo(); } }, { rootMargin: '100% 0px' });
+        near.observe(video.parentNode);
+    } else playVideo();
+
     // ---- Nav turns solid after the hero starts to scroll ----
     var nav = document.getElementById('gnav');
     var onScroll = function () { nav.classList.toggle('solid', window.scrollY > 40); };
@@ -734,7 +752,22 @@
         var lines = section.querySelectorAll('#shutterTitle .line-in');
         document.getElementById('shutterKicker').textContent = SHUTTER.kicker;
         captionEl.textContent = SHUTTER.caption;
-        revealImg.src = SHUTTER.revealSrc;
+
+        // The two big photos (1.3 MB) sit below the first screen. They start once the first
+        // screen is done, or at the first scroll if that comes sooner, so they don't hold it up.
+        var photosStarted = false;
+        function startPhotos() {
+            if (photosStarted) return;
+            photosStarted = true;
+            // One after the other: the photo on the slats shows first, so it gets the whole connection.
+            var cover = new Image();
+            cover.onload = cover.onerror = function () { revealImg.src = SHUTTER.revealSrc; };
+            cover.src = SHUTTER.coverSrc;
+            slatBox.querySelectorAll('.slat-img').forEach(function (el) { el.style.backgroundImage = 'url(' + SHUTTER.coverSrc + ')'; });
+        }
+        if (document.readyState === 'complete') startPhotos();
+        else window.addEventListener('load', startPhotos);
+        window.addEventListener('scroll', startPhotos, { passive: true, once: true });
 
         // cubicBezier(0.42, 0, 0, 1) — same curve the component passes to useTransform
         function bezier(x1, y1, x2, y2) {
@@ -801,7 +834,7 @@
             img.className = 'slat-img';
             img.style.width = 'calc(' + (n * 100) + '% - ' + n + 'px)';
             img.style.left = 'calc(' + (-i * 100) + '% + ' + i + 'px)';
-            img.style.backgroundImage = 'url(' + SHUTTER.coverSrc + ')';
+            if (photosStarted) img.style.backgroundImage = 'url(' + SHUTTER.coverSrc + ')';
             slat.appendChild(img);
             slatBox.appendChild(slat);
             var mid = (n - 1) / 2;
@@ -842,10 +875,16 @@
             }
             if (Math.abs(pos - target) < 0.0005 && Math.abs(vel) < 0.0005) { pos = target; vel = 0; }
             render(pos);
-            requestAnimationFrame(tick);
+            // Still moving: keep going. Settled: rest until the next scroll.
+            if (pos !== target || vel !== 0) requestAnimationFrame(tick);
+            else running = false;
         }
+        var running = false;
+        function wake() { if (!running) { running = true; last = null; requestAnimationFrame(tick); } }
+        window.addEventListener('scroll', wake, { passive: true });
+        window.addEventListener('resize', wake);
         render(pos);
-        requestAnimationFrame(tick);
+        wake();
     })();
 
     var tiles = document.querySelectorAll('.tile');
@@ -860,6 +899,8 @@
             var r = b.el.getBoundingClientRect();
             var p = reduce ? 1 : clamp01((vh * 0.88 - r.top) / (r.height + vh * 0.4));
             var lit = Math.round(p * b.spans.length);
+            if (lit === b.lit) return; // nothing new to light up
+            b.lit = lit;
             for (var i = 0; i < b.spans.length; i++) b.spans[i].classList.toggle('lit', i < lit);
         });
         if (reduce) return;

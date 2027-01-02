@@ -1,41 +1,31 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { readsOnly } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 exports.handler = async (event, context) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
   const headers = { 'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
   if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers, body: '' };
 
   try {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
-    // Get all accommodation types
-    const { data: types, error: typesErr } = await supabase
-      .from('accommodation_types')
-      .select('*')
-      .eq('is_active', true);
-    if (typesErr) throw typesErr;
-
-    // Get all reservations
-    const { data: reservations, error: resErr } = await supabase
-      .from('accommodation_reservations')
-      .select('accommodation_type, spots_requested, payment_status, checked_in')
-      .not('payment_status', 'eq', 'Cancelled');
-    if (resErr) throw resErr;
-
-    // Get waitlist counts
-    let waitlistData = [];
-    try {
-      const { data: wl } = await supabase
+    // Accommodation types, reservations and the waitlist, asked for together
+    const [{ data: types, error: typesErr }, { data: reservations, error: resErr }, { data: wl }] = await Promise.all([
+      supabase
+        .from('accommodation_types')
+        .select('*')
+        .eq('is_active', true),
+      supabase
+        .from('accommodation_reservations')
+        .select('accommodation_type, spots_requested, payment_status, checked_in')
+        .not('payment_status', 'eq', 'Cancelled'),
+      supabase
         .from('accommodation_waitlist')
         .select('accommodation_type, spots_requested, status')
-        .in('status', ['Waiting', 'Notified']);
-      waitlistData = wl || [];
-    } catch (e) { /* waitlist table may not exist yet */ }
+        .in('status', ['Waiting', 'Notified'])
+    ]);
+    if (typesErr) throw typesErr;
+    if (resErr) throw resErr;
+    const waitlistData = wl || []; // the waitlist table may not exist yet
 
     // Build detailed stats per accommodation type
     const breakdown = (types || []).map(t => {
@@ -121,5 +111,5 @@ exports.handler = async (event, context) => {
   }
 };
 
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);
+// Staff login required; the list says which logins may use this.
+exports.handler = readsOnly(['admin', 'accommodation'], exports.handler);

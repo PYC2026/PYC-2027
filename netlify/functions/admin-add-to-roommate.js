@@ -1,4 +1,5 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
+const { readAll } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Admin tool: manually add a registered delegate to an existing roommate request.
@@ -15,11 +16,7 @@ const { createClient } = require('@supabase/supabase-js');
 //   5. Group doesn't exceed max 4 members (1 requester + 3 requested = 4)
 
 exports.handler = async (event) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first reads, below
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -31,7 +28,7 @@ exports.handler = async (event) => {
 
   try {
     let parsed;
-    try { parsed = JSON.parse(event.body); } catch (e) {
+    try { parsed = JSON.parse(event.body) || {}; } catch (e) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid request' }) };
     }
 
@@ -45,13 +42,16 @@ exports.handler = async (event) => {
 
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
-    // 1. Load the target roommate request
-    const { data: targetReq, error: reqErr } = await supabase
-      .from('roommate_requests')
-      .select('*')
-      .eq('id', requestId)
-      .eq('status', 'Active')
-      .single();
+    // 1. The login, every active group, the person and the reservations with a screenshot, together
+    const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
+      supabase.from('roommate_requests').select('id, requester_name, requester_pyc, requester_gender, requester_registration_id, requested_members').eq('status', 'Active'),
+      supabase.from('registrations').select('id, first_name, last_name, email, gender, confirmation_number').eq('confirmation_number', pycNumber),
+      readAll(() => supabase.from('accommodation_reservations').select('registration_id, registrant_email', { count: 'exact' }).in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']).order('id')).then(rows => ({ data: rows }))
+    ]));
+    if (denied) return denied;
+    const [{ data: allReqs, error: reqErr }, { data: matches, error: e2 }, { data: validReservations, error: e3 }] = data;
+    if (e2 || e3) throw new Error((e2 || e3).message);
+    const targetReq = (allReqs || []).find(r => r.id === requestId);
 
     if (reqErr || !targetReq) {
       return { statusCode: 404, headers, body: JSON.stringify({ error: 'Roommate request not found or not active' }) };
@@ -64,11 +64,6 @@ exports.handler = async (event) => {
     }
 
     // 2. Look up the person by PYC
-    const { data: matches } = await supabase
-      .from('registrations')
-      .select('id, first_name, last_name, email, gender, confirmation_number')
-      .eq('confirmation_number', pycNumber);
-
     if (!matches || matches.length === 0) {
       return { statusCode: 404, headers, body: JSON.stringify({ error: 'No registrant found with PYC ' + pycNumber }) };
     }
@@ -85,42 +80,20 @@ exports.handler = async (event) => {
     }
 
     // 3. Check that person has a reservation with proof uploaded
-    const { data: res } = await supabase
-      .from('accommodation_reservations')
-      .select('id, payment_status')
-      .eq('registration_id', person.id)
-      .in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']);
-
-    const hasReservation = res && res.length > 0;
-    if (!hasReservation) {
-      // Also check by email (in case the reservation was made under the primary's registration_id,
-      // which is common for group members)
-      const { data: emailRes } = await supabase
-        .from('accommodation_reservations')
-        .select('id, payment_status')
-        .ilike('registrant_email', person.email || '')
-        .in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']);
-      if (!emailRes || emailRes.length === 0) {
-        return { statusCode: 400, headers, body: JSON.stringify({
-          error: person.first_name + ' ' + person.last_name + ' does not have an active accommodation reservation. They must reserve first.'
-        }) };
-      }
+    // (by their own registration, or by email when the family's booking is under someone else's)
+    const sameEmail = e => person.email && String(e || '').toLowerCase() === person.email.toLowerCase();
+    if (!(validReservations || []).some(r => r.registration_id === person.id || sameEmail(r.registrant_email))) {
+      return { statusCode: 400, headers, body: JSON.stringify({
+        error: person.first_name + ' ' + person.last_name + ' does not have an active accommodation reservation. They must reserve first.'
+      }) };
     }
 
     // 4. Check person isn't already in any roommate group (including this one)
     // Preflight: gather valid reservation owners (so stale rejected requests don't block)
-    const { data: validReservations } = await supabase
-      .from('accommodation_reservations')
-      .select('registration_id')
-      .in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']);
     const validRegIds = new Set((validReservations || []).map(function(r) { return r.registration_id; }).filter(Boolean));
 
     // Check if they made their own request
-    const { data: ownReqs } = await supabase
-      .from('roommate_requests')
-      .select('id, requester_name, requester_registration_id')
-      .eq('requester_pyc', pycNumber)
-      .eq('status', 'Active');
+    const ownReqs = (allReqs || []).filter(r => r.requester_pyc === pycNumber);
     const blockingOwn = (ownReqs || []).filter(function(r) { return validRegIds.has(r.requester_registration_id); });
     if (blockingOwn.length > 0) {
       return { statusCode: 400, headers, body: JSON.stringify({
@@ -129,11 +102,6 @@ exports.handler = async (event) => {
     }
 
     // Check if they're in someone else's request
-    const { data: allReqs } = await supabase
-      .from('roommate_requests')
-      .select('id, requester_name, requester_registration_id, requested_members')
-      .eq('status', 'Active');
-
     for (const req of (allReqs || [])) {
       if (!validRegIds.has(req.requester_registration_id)) continue; // stale, ignore
       const mbrs = Array.isArray(req.requested_members) ? req.requested_members : [];
@@ -178,10 +146,12 @@ exports.handler = async (event) => {
     };
     const updatedMembers = currentMembers.concat([newMember]);
 
-    const { error: updateErr } = await supabase
+    // Only if the group is still what was read, so two people added at once can't erase each other
+    const { data: changed, error: updateErr } = await supabase
       .from('roommate_requests')
       .update({ requested_members: updatedMembers })
-      .eq('id', requestId);
+      .eq('id', requestId).eq('requested_members', JSON.stringify(currentMembers)).select('id');
+    if (!updateErr && (!changed || !changed.length)) return { statusCode: 409, headers, body: JSON.stringify({ error: 'Someone else just changed this group. Please refresh and try again.' }) };
 
     if (updateErr) {
       console.error('Update error:', updateErr.message);
