@@ -78,7 +78,7 @@
     var video = overlay.querySelector('video');
     var canvas = document.createElement('canvas');
     var ctx = canvas.getContext('2d', { willReadFrequently: true });
-    state = { overlay: overlay, stream: null, stopped: false, lastCode: null, lastAt: 0 };
+    state = { overlay: overlay, stream: null, stopped: false, seen: {} };
     var my = state;
     overlay.querySelector('[data-close]').onclick = close;
 
@@ -93,7 +93,7 @@
     }
 
     Promise.all([
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }),
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }),
       detector ? Promise.resolve() : loadJsQR()
     ]).then(function (res) {
       if (my.stopped) { res[0].getTracks().forEach(function (t) { t.stop(); }); return; }
@@ -109,11 +109,12 @@
     });
 
     function handle(text) {
+      if (my.stopped) return true;
       var code = normalize(text);
       var now = Date.now();
       if (!code) { setMsg('That QR is not a PYC code.', '#f1c40f'); return false; }
-      if (code === my.lastCode && now - my.lastAt < 3000) { my.lastAt = now; return false; } // same tag still in view
-      my.lastCode = code; my.lastAt = now;
+      if (now - (my.seen[code] || 0) < 3000) { my.seen[code] = now; return false; } // same tag still in view
+      my.seen[code] = now;
       if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
       if (!opts.keepOpen) close();
       else setMsg('Checking ' + code + '…', '#f2f0f3');
@@ -131,10 +132,10 @@
           }).catch(function () { setTimeout(tick, 250); });
           return;
         }
-        var w = Math.min(640, video.videoWidth);
-        var h = Math.round(video.videoHeight * (w / video.videoWidth));
-        canvas.width = w; canvas.height = h;
-        ctx.drawImage(video, 0, 0, w, h);
+        // only the square that is shown on screen, so a neighbour's tag outside it isn't read
+        var side = Math.min(video.videoWidth, video.videoHeight), w = Math.min(640, side), h = w;
+        if (canvas.width !== w) { canvas.width = w; canvas.height = h; }
+        ctx.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, w, h);
         var img = ctx.getImageData(0, 0, w, h);
         var found = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
         if (found && found.data && handle(found.data)) return;
@@ -152,5 +153,8 @@
     el.style.fontWeight = big ? '800' : '400';
   }
 
-  window.PYCScanner = { open: open, close: close, normalize: normalize, message: message, isOpen: function () { return !!state; } };
+  /** This code wasn't dealt with: read it again even if it is still in view. */
+  function again(code) { var s = state; setTimeout(function () { if (s) delete s.seen[code]; }, 2500); }
+
+  window.PYCScanner = { again: again, open: open, close: close, normalize: normalize, message: message, isOpen: function () { return !!state; } };
 })();

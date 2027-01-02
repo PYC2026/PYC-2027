@@ -24,22 +24,25 @@ const DEFAULT_HEADERS = {
 
 const db = () => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
-// The second half of a token is a stamp made with the server's own key, so a made-up login is refused
-// at once: no trip to the database, and no reads started for it.
-const stamp = (role, random) => crypto.createHmac('sha256', process.env.SUPABASE_SERVICE_KEY || '').update(role + '.' + random).digest('hex').slice(0, 32);
+/** Seals a token with the site's own settings: a made-up one is refused without asking the database, and
+ *  changing a password ends the logins made with it. */
+const E = process.env;
+const seal = (role, random) => crypto.createHmac('sha256', [E.SUPABASE_SERVICE_KEY, role === 'checkin' ? E.CHECKIN_PASSWORD : E.ADMIN_PASSWORD, role === 'accommodation' ? E.ACCOMM_PASSWORD : ''].join('\n'))
+  .update(role + '.' + random).digest('hex');
 
 /** "admin.4f3c..." -> { role, key } where key is what the database holds; null when malformed. */
 function readToken(token) {
-  const m = /^([a-z]+)\.([0-9a-f]{64})$/.exec(typeof token === 'string' ? token : '');
+  const m = /^([a-z]+)\.([0-9a-f]{64})\.([0-9a-f]{64})$/.exec(typeof token === 'string' ? token : '');
   if (!m || !ROLES.includes(m[1])) return null;
-  if (!crypto.timingSafeEqual(Buffer.from(m[2].slice(32)), Buffer.from(stamp(m[1], m[2].slice(0, 32))))) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(m[3], 'hex'), Buffer.from(seal(m[1], m[2]), 'hex'))) return null;
   return { role: m[1], key: m[1] + '.' + crypto.createHash('sha256').update(token).digest('hex') };
 }
 
 /** Saves a new session and returns { sessionToken, expiresAt }. Throws when it can't be saved. */
 async function createSession(event, { username, role, hours }) {
   if (!ROLES.includes(role)) throw new Error('Unknown role');
-  const random = crypto.randomBytes(16).toString('hex'), sessionToken = role + '.' + random + stamp(role, random);
+  const random = crypto.randomBytes(32).toString('hex');
+  const sessionToken = role + '.' + random + '.' + seal(role, random);
   const expiresAt = Date.now() + (hours || 24) * 60 * 60 * 1000;
   const supabase = db();
   const [{ error }] = await Promise.all([
@@ -56,10 +59,18 @@ async function createSession(event, { username, role, hours }) {
   return { sessionToken, expiresAt };
 }
 
+// A login that just passed is remembered for a minute in this copy of the server, so a desk that checks in one
+// person after another doesn't wait for the same login check each time. Log out clears it here at once;
+// another copy of the server can take up to that minute.
+const KEEP_MS = 60 * 1000;
+const passed = new Map(); // key -> { until, session }
+
 /** Returns { valid: true, role, username, expiresAt } or { valid: false }; retry: true when the database didn't answer. */
 async function validateAdminSession(sessionToken) {
   const t = readToken(sessionToken);
   if (!t) return { valid: false };
+  const known = passed.get(t.key);
+  if (known && known.until > Date.now()) return known.session;
   try {
     const supabase = db();
     const { data: session, error } = await supabase
@@ -70,7 +81,10 @@ async function validateAdminSession(sessionToken) {
       await supabase.from('admin_sessions').delete().eq('session_token', t.key);
       return { valid: false };
     }
-    return { valid: true, role: t.role, username: session.username, expiresAt: session.expires_at };
+    const ok = { valid: true, role: t.role, username: session.username, expiresAt: session.expires_at };
+    if (passed.size > 500) passed.clear();
+    passed.set(t.key, { until: Math.min(Date.now() + KEEP_MS, new Date(session.expires_at).getTime()), session: ok });
+    return ok;
   } catch (err) {
     console.error('Session check failed:', err.message);
     return { valid: false, retry: true };
@@ -79,6 +93,7 @@ async function validateAdminSession(sessionToken) {
 
 async function endSession(sessionToken) {
   const t = readToken(sessionToken);
+  if (t) passed.delete(t.key);
   if (t) await db().from('admin_sessions').delete().eq('session_token', t.key);
 }
 
@@ -145,7 +160,7 @@ function readsOnly(roles, work) {
   return async (event, context) => {
     if (event.httpMethod === 'OPTIONS') return work(event, context);
     const { denied, data } = await guardedReads(event, roles, () => work(event, context));
-    return denied || data;
+    return denied || (data && { ...data, headers: { 'Cache-Control': 'no-store', ...data.headers } }); // a shared phone's browser keeps no copy
   };
 }
 

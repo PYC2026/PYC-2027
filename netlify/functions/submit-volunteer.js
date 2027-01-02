@@ -72,8 +72,8 @@ exports.handler = async (event) => {
     region: null, city: null, country: null,
     home_church: str(b.homeChurch, 150),
     pyc_number: normalizePyc(b.pycNumber),
-    roles: Array.isArray(b.roles) ? b.roles.filter(r => ROLES[r]).slice(0, 10) : [],
-    availability: Array.isArray(b.days) ? b.days.filter(d => DAYS[d]).slice(0, 6) : [],
+    roles: Array.isArray(b.roles) ? b.roles.filter(r => typeof r === 'string' && Object.hasOwn(ROLES, r)).slice(0, 10) : [],
+    availability: Array.isArray(b.days) ? b.days.filter(d => typeof d === 'string' && Object.hasOwn(DAYS, d)).slice(0, 6) : [],
     experience: str(b.experience, 1000) || null,
     motivation: str(b.motivation, 1000) || null,
     guardian_consent: b.guardianConsent === true,
@@ -118,6 +118,8 @@ exports.handler = async (event) => {
     }
 
     const { error: insErr } = await supabase.from('volunteer_applications').insert([v]);
+    // The second of two taps at the same moment: the first one is saved
+    if (insErr && insErr.code === '23505') return reply(200, { success: true, duplicate: true });
     // Before the table exists a tester can still try the form and its email; anyone else gets an error.
     const notSaved = !!insErr && testing && noTable(insErr);
     if (insErr && !notSaved) throw new Error(insErr.message);

@@ -182,6 +182,7 @@
             try{
                 const res=await fetch('/.netlify/functions/accommodation-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:reservationId,searchType:'id',email})});
                 const data=await res.json();
+                if(!res.ok) return data.error||'The server is busy. Please try again in a moment.';
                 if(data.results&&data.results.length>0){
                     const r=data.results[0]; window._reservationData=r;
                     paymentAccount=r.payment_account||'A';
@@ -197,7 +198,7 @@
                     verifiedEmail=email;
                     return true;
                 }
-            }catch(e){}
+            }catch(e){return 'Could not reach the server. Check your connection and try again.';}
             return false;
         }
 
@@ -243,6 +244,7 @@
             btn.disabled = true;
             const ok = await loadReservation(email);
             btn.disabled = false;
+            if (typeof ok === 'string') { alertBox.innerHTML = '<div class="alert alert-error">' + ok + '</div>'; return; }
             if (!ok) {
                 alertBox.innerHTML = '<div class="alert alert-error">We could not find that reservation with this email. Please use the email you reserved with.</div>';
                 return;

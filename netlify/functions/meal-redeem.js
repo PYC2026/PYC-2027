@@ -130,7 +130,7 @@ exports.handler = async (event) => {
     }
 
     const before = had && had[0];
-    if (before && before.registration_id === r.id) return deny('Already had this meal.', { person, redeemedAt: before.redeemed_at });
+    if (before && before.registration_id === r.id) return deny('Already had this meal.', { person, redeemedAt: before.redeemed_at, secondsAgo: (Date.now() - new Date(before.redeemed_at)) / 1000 });
 
     const { error: insErr } = await supabase.from('meal_redemptions').insert({
       registration_id: r.id,

@@ -36,7 +36,7 @@ const work = async (event) => {
 
       // The matches and the room-type names, asked for together
       const column = searchType === 'email' ? 'registrant_email' : searchType === 'ref' ? 'transaction_reference' : 'registrant_name';
-      const [{ data: results }, { data: types }] = await Promise.all([
+      const [{ data: results, error: searchErr }, { data: types }] = await Promise.all([
         supabase
           .from('accommodation_reservations')
           .select('*')
@@ -46,6 +46,7 @@ const work = async (event) => {
           .limit(50),
         supabase.from('accommodation_types').select('id, display_name')
       ]);
+      if (searchErr) throw new Error(searchErr.message); // not the same as "nobody found"
       const typeMap = {};
       (types || []).forEach(t => { typeMap[t.id] = t.display_name; });
 
@@ -116,12 +117,13 @@ const work = async (event) => {
 
     // Action: stats
     if (action === 'stats') {
-      const [{ data: types }, { data: reservations }] = await Promise.all([
+      const [{ data: types }, reservations] = await Promise.all([
         supabase.from('accommodation_types').select('*').eq('is_active', true),
-        supabase
+        readAll(() => supabase
           .from('accommodation_reservations')
-          .select('accommodation_type, spots_requested, payment_status, checked_in')
+          .select('id, accommodation_type, spots_requested, payment_status, checked_in', { count: 'exact' })
           .not('payment_status', 'in', '("Cancelled","Rejected")')
+          .order('id'))
       ]);
 
       const stats = (types || []).map(t => {

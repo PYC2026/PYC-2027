@@ -103,6 +103,7 @@ exports.handler = async (event, context) => {
     let parsed;
     try { parsed = JSON.parse(event.body) || {}; } catch (e) { parsed = {}; }
     const { registrationId, approve } = parsed;
+    if (typeof approve !== 'boolean') return { statusCode: 400, headers, body: JSON.stringify({ error: 'Approve must be true or false' }) };
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     // Fetch the registration
@@ -117,6 +118,11 @@ exports.handler = async (event, context) => {
     if (fetchError || !record) {
       throw new Error('Registration not found');
     }
+    const handled = status => ({ statusCode: 409, headers, body: JSON.stringify({ error: 'Already handled: this payment is now "' + status + '". Nothing was changed. Refresh the list.' }) });
+    // Someone else already decided (or a second card of the same family was tapped): change and mail nothing.
+    if (!['Pending Review', 'Resubmitted'].includes(record.payment_status)) {
+      return handled(record.payment_status);
+    }
 
     const newStatus = approve ? 'Paid' : 'Rejected';
     // Keep the method the person chose (GCash or Bank Transfer); older rows without one count as GCash.
@@ -125,27 +131,31 @@ exports.handler = async (event, context) => {
     // If group, update all members
     let groupRows = []; // for the emails, read next to the update (its two changed fields are filled in below)
     if (record.group_id) {
-      const [{ error: updateError }, { data: people }] = await Promise.all([
+      const [{ data: changed, error: updateError }, { data: people }] = await Promise.all([
         supabase
           .from('registrations')
           .update({ payment_status: newStatus, payment_method: paymentMethod })
-          .eq('group_id', record.group_id),
+          .eq('group_id', record.group_id).not('payment_status', 'in', '("Cancelled","Volunteer")')
+          .neq('payment_status', newStatus).select('id'),
         approve ? supabase
           .from('registrations')
           .select('*')
-          .eq('group_id', record.group_id)
+          .eq('group_id', record.group_id).not('payment_status', 'in', '("Cancelled","Volunteer")')
           .order('is_primary', { ascending: false }) : {}
       ]);
       groupRows = people || [];
 
       if (updateError) throw new Error('Failed to update: ' + updateError.message);
+      if (!changed.length) return handled(newStatus); // a second tap in the same moment
     } else {
-      const { error: updateError } = await supabase
+      const { data: changed, error: updateError } = await supabase
         .from('registrations')
         .update({ payment_status: newStatus, payment_method: paymentMethod })
-        .eq('id', registrationId);
+        .eq('id', registrationId)
+        .neq('payment_status', newStatus).select('id');
 
       if (updateError) throw new Error('Failed to update: ' + updateError.message);
+      if (!changed.length) return handled(newStatus);
     }
 
     // Send receipt email on approval

@@ -7,14 +7,16 @@ const { createSession } = require('./admin-auth-helper');
  * Shared by every staff login page: checks the name and password against the site's
  * settings, limits wrong tries, and starts the session.
  *
- * Wrong tries are counted per address: 5, then a 15 minute wait. When the table from
+ * Wrong tries are counted per address and login name: 15, then a 15 minute wait. When the table from
  * sql/04-login-attempts.sql exists the count is kept there, so it holds across every copy
  * of the server. Without that table it falls back to memory, which resets when the
  * server restarts and isn't shared between copies.
  */
-const MAX_TRIES = 5;
+const MAX_TRIES = 15;
 const WAIT_MS = 15 * 60 * 1000;
 const memory = new Map();
+// One home line has a huge number of IPv6 addresses, so those count as one.
+const line = ip => (ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip);
 
 const sameText = (a, b) => {
   const h = v => crypto.createHash('sha256').update(String(v)).digest();
@@ -42,14 +44,14 @@ async function triesSoFar(ip) {
   memory.set(ip, recent);
   let saved = 0;
   if (hasTable()) try {
-    const { data, error } = await table().select('id').eq('ip_address', ip).gte('created_at', new Date(since).toISOString()).limit(MAX_TRIES);
+    const { data, error } = await table().select('id').eq('ip_address', ip).gte('created_at', new Date(since).toISOString()).limit(MAX_TRIES + 1);
     if (!error && data) saved = data.length;
     else if (error && ['42P01', 'PGRST205'].includes(error.code)) noTableUntil = Date.now() + 10 * 60 * 1000;
   } catch (e) { /* no table yet: memory only */ }
   return Math.max(recent.length, saved);
 }
 async function noteWrongTry(ip) {
-  memory.set(ip, (memory.get(ip) || []).concat(Date.now()));
+  memory.set(ip, (memory.get(ip) || []).concat(Date.now())); // before anything is awaited, so a burst can't all slip in
   if (memory.size > 5000) memory.clear();
   if (hasTable()) try { await table().insert({ ip_address: ip }); } catch (e) { /* no table yet */ }
 }
@@ -69,13 +71,16 @@ async function login(event, allowed, hours) {
   if (typeof username !== 'string' || typeof password !== 'string' || !username || !password || username.length > 200 || password.length > 200) {
     return { status: 400, body: { error: 'Username and password required' } };
   }
-  const ip = clientIp(event);
-  if (await triesSoFar(ip) >= MAX_TRIES) {
+  // Counted per address AND name, so one guest on the venue wifi can't shut out the staff.
+  const ip = line(clientIp(event)) + '|' + crypto.createHash('sha256').update(username.trim().toLowerCase()).digest('hex').slice(0, 16);
+  await noteWrongTry(ip); // counted first and cleared on success, so tries sent at the same moment all count
+  if (await triesSoFar(ip) > MAX_TRIES) {
     return { status: 429, body: { success: false, error: 'Too many login attempts', message: 'Too many tries. Please wait 15 minutes and try again.' } };
   }
   const which = Object.keys(allowed).find(k => matches(username, password, LOGINS[k][0], LOGINS[k][1]));
   if (!which) {
-    await noteWrongTry(ip);
+    // Right login, other page (ac.html asks here first, then admin-login): not a wrong try.
+    if (Object.keys(LOGINS).some(k => matches(username, password, LOGINS[k][0], LOGINS[k][1]))) await clearTries(ip);
     return { status: 401, body: { success: false, message: 'Invalid username or password' } };
   }
   try {

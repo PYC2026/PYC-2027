@@ -56,7 +56,7 @@ exports.handler = async (event) => {
     } else if (pycNumber) {
       registrantQuery = registrantQuery.eq('confirmation_number', pycNumber);
     } else if (email) {
-      registrantQuery = registrantQuery.ilike('email', email).order('is_primary', { ascending: false });
+      registrantQuery = registrantQuery.ilike('email', email.replace(/[\\%_]/g, '\\$&')).order('is_primary', { ascending: false });
     }
 
     const { data: regs, error: regErr } = await registrantQuery;

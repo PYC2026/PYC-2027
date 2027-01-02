@@ -67,13 +67,12 @@ exports.handler = async (event, context) => {
             .ilike('transaction_reference', `%${searchTerm}%`)
             .order('created_at', { ascending: false })
             .limit(50);
-          if (!result.error && result.data && result.data.length > 0) {
+          if (result.error) throw new Error(result.error.message);
+          if (result.data && result.data.length > 0) {
             data = result.data;
             error = null;
-          } else if (result.error) error = result.error;
-        } catch (e) {
-          // transaction_reference column may not exist yet
-        }
+          }
+        } catch (e) { error = e; }
       }
 
       // Still nothing? Try confirmation_number partial match (already tried above for "PYC-...")
@@ -111,10 +110,12 @@ exports.handler = async (event, context) => {
         // "John Smith" -> search first_name~John AND last_name~Smith, also reversed
         const firstName = parts[0];
         const lastName = parts.slice(1).join(' ');
+        // "Kristine Joy Dela Cruz": nobody knows where the first name ends, so every split is tried.
+        const splits = parts.slice(0, 6).slice(1).map((_, i) => [parts.slice(0, i + 1).join(' '), parts.slice(i + 1).join(' ')]);
         ({ data, error } = await supabase
           .from('registrations')
           .select('*')
-          .or(`and(first_name.ilike.%${firstName}%,last_name.ilike.%${lastName}%),and(first_name.ilike.%${lastName}%,last_name.ilike.%${firstName}%)`)
+          .or(splits.map(([a, b]) => `and(first_name.ilike.%${a}%,last_name.ilike.%${b}%),and(first_name.ilike.%${b}%,last_name.ilike.%${a}%)`).join(','))
           .order('created_at', { ascending: false })
           .limit(50));
 

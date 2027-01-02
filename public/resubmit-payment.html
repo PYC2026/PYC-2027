@@ -380,10 +380,10 @@
         document.getElementById('paymentProof').addEventListener('change', function(e) {
             const file = e.target.files[0];
             if (file) {
-                // Check file size (5MB)
-                const maxSize = 5 * 1024 * 1024;
+                // A big photo is made smaller when it is sent, so only a very big file is refused here
+                const maxSize = 25 * 1024 * 1024;
                 if (file.size > maxSize) {
-                    showAlert('File too large! Maximum size is 5MB. Your file is ' + (file.size / (1024 * 1024)).toFixed(2) + 'MB', 'error');
+                    showAlert('File too large! Maximum size is 25MB. Your file is ' + (file.size / (1024 * 1024)).toFixed(2) + 'MB', 'error');
                     e.target.value = '';
                     document.getElementById('previewContainer').style.display = 'none';
                     return;
@@ -511,6 +511,7 @@
                 reader.onload = async function(e) {
                     try {
                         const base64Image = await shrinkIfBig(e.target.result, file.size);
+                        if (base64Image.length * 0.75 > 5 * 1024 * 1024) throw new Error('This photo is too large to send. Please use a screenshot instead.');
 
                         const response = await fetch('/.netlify/functions/resubmit-payment', {
                             method: 'POST',

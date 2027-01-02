@@ -65,6 +65,7 @@ exports.handler = withLodgingOpen(async (event) => {
     const VALID_GROUP_TYPES = ['solo', 'married', 'family', 'friends'];
 
     // Validate each tent
+    if (tents.length > 20 || tents.some(t => !t || ![1, 2, 3, 4].includes(t.tentSize))) return { statusCode: 400, headers, body: JSON.stringify({ error: 'Please check the size of each tent.' }) };
     for (const tent of tents) {
       // Solo tenting is now open to EVERYONE: minimum tent size is 1, and a tent
       // may have just 1 member. (Previously restricted to SOLO_TENT_WHITELIST.)
@@ -109,13 +110,15 @@ exports.handler = withLodgingOpen(async (event) => {
       return { statusCode: 403, headers, body: JSON.stringify({ error: 'Please complete your conference registration payment first.' }) };
     }
     const registrationId = me.id, registrantName = fullName(me);
+    const seats = new Set(); // one person, one tent, in this request too
     for (const tent of tents) {
       const checked = [];
       for (const m of tent.members) {
         const r = companionFrom(found, m && m.name, m && m.pycNumber);
-        if (!r || checked.some(c => c.registrationId === r.id)) {
+        if (!r || checked.some(c => c.registrationId === r.id) || (seats.has(r.id) && !MULTI_TENT_WHITELIST.includes(r.confirmation_number))) {
           return { statusCode: 400, headers, body: JSON.stringify({ error: 'Please check the names and PYC numbers in each tent.' }) };
         }
+        seats.add(r.id);
         checked.push({ pycNumber: r.confirmation_number, name: fullName(r), registrationId: r.id });
       }
       tent.members = checked;
@@ -123,7 +126,9 @@ exports.handler = withLodgingOpen(async (event) => {
 
     // Old tries of this same email without a screenshot: they don't count below, and are removed
     // once the new booking is saved. Never touches one with a screenshot.
-    const isStale = t => t.payment_status === 'Pending' && t.registrant_email === me.email;
+    // Only for the same people: a family shares one email, and another member may be paying right now.
+    const mine = new Set(tents.flatMap(t => t.members.map(m => m.pycNumber)));
+    const isStale = t => t.payment_status === 'Pending' && t.registrant_email === me.email && (t.members || []).some(m => mine.has(m.pycNumber));
     const staleIds = activeTents.filter(isStale).map(t => t.id);
     const held = activeTents.filter(t => !isStale(t));
 

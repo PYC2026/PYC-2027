@@ -27,6 +27,7 @@ const { sendConfirmationEmail } = require('./email-helper');
 // Prices, dates and accounts live in registration-settings.js.
 const { EARLY_BIRD_DEADLINE, PRICE_TIERS, REGISTRATION_CLOSE_AT, GCASH_ACCOUNTS: GCASH, BANK_ACCOUNTS: BANK } = require('./registration-settings');
 const { TEST_MARK, FIRST_TEST_NUMBER, REAL_NUMBERS_BELOW, isTester } = require('./test-mode');
+const { extractSessionToken } = require('./admin-auth-helper');
 const { readImage } = require('./image-check');
 // Someone who saw early-bird prices just before the deadline may submit proof a
 // little after it; honour the early price for this long after the deadline.
@@ -138,6 +139,7 @@ function validate(body) {
   if (list.length > MAX_REGISTRANTS) errors.push('A group can have at most ' + MAX_REGISTRANTS + ' registrants.');
 
   const people = list.slice(0, MAX_REGISTRANTS).map((r, i) => {
+    r = r || {};
     const p = {
       firstName: str(r.firstName, 100),
       lastName: str(r.lastName, 100),
@@ -194,6 +196,8 @@ exports.handler = async (event) => {
   // A staff tester (staff-test page, admin login) may use the form while it is held.
   // Every row they save is marked as a test. Nothing else opens the hold.
   const testing = await isTester(event);
+  // A tester whose login ran out must not save a test as a real sign-up.
+  if (!testing && extractSessionToken(event)) return reply(403, { error: 'Your sign-in ran out. Please sign in again.' });
   if (!REGISTRATION.open && !testing) {
     return reply(403, { error: 'Registration opens soon. Prices are still to be announced.', registrationNotOpen: true });
   }
@@ -220,17 +224,32 @@ exports.handler = async (event) => {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     // ---- Duplicate submit (double tap, or a retry after a timeout that actually saved)
+    const nameOf = (a, b) => (a + ' ' + b).toLowerCase();
+    const names = people.map(p => nameOf(p.firstName, p.lastName)).sort();
     const findSaved = async () => {
       const { data, error } = await supabase
         .from('registrations')
-        .select('id, first_name, last_name, confirmation_number, is_primary')
+        .select('id, first_name, last_name, confirmation_number, is_primary, payment_status, other_source')
         .eq('email', shared.email)
         .eq('transaction_reference', pay.reference)
         .order('is_primary', { ascending: false });
       if (error) throw new Error(error.message);
-      return data && data.length ? data : null;
+      // Only rows of the people being sent: another family may share the email and type the same reference.
+      const same = (data || []).filter(r => names.includes(nameOf(r.first_name, r.last_name)) && (r.other_source === TEST_MARK) === testing);
+      return same.length ? same : null;
     };
-    const duplicateReply = rows => reply(200, {
+    const duplicateReply = rows => {
+      if (rows.some(r => /^(rejected|cancelled)$/i.test(r.payment_status || ''))) {
+        return reply(409, { error: 'We already have this payment, and it could not be verified. Please use the link in the email we sent you to send a new screenshot, or message the PYC team.' });
+      }
+      const saved = rows.map(r => nameOf(r.first_name, r.last_name));
+      const missing = people.filter(p => !saved.includes(nameOf(p.firstName, p.lastName)));
+      if (missing.length) {
+        return reply(409, { error: 'This reference number was already used with this email, and ' + missing.map(p => p.firstName + ' ' + p.lastName).join(', ') + ' is not on that registration. Please check the reference number, or message the PYC team.' });
+      }
+      return savedReply(rows);
+    };
+    const savedReply = rows => reply(200, {
       success: true,
       duplicate: true,
       registrants: rows.map(r => ({ name: r.first_name + ' ' + r.last_name, confirmationNumber: r.confirmation_number || '' }))
@@ -242,16 +261,20 @@ exports.handler = async (event) => {
     const firstGuess = nextNumber();
 
     // ---- Upload image
-    // The file name comes from email + reference, so two copies of the same submission
+    // The file name comes from email + reference + names, so two copies of the same submission
     // arriving together can't both create it: the second waits for the first to save.
     const upload = path => supabase.storage
       .from('payment-proofs')
       .upload(path, img.buffer, { contentType: img.mime, upsert: false });
-    const key = crypto.createHash('sha256').update(shared.email + '|' + pay.reference).digest('hex').slice(0, 40);
+    const key = crypto.createHash('sha256').update(shared.email + '|' + pay.reference + '|' + names.join('|')).digest('hex').slice(0, 40);
     let storagePath = `payment-proofs/${testing ? 'test' : 'v2'}-${key}`;
     // Looked up while the picture uploads: was this same submission already saved?
     const [existing, uploaded] = await Promise.all([findSaved(), upload(storagePath)]);
-    if (existing) return duplicateReply(existing);
+    if (existing) {
+      const answer = duplicateReply(existing);
+      if (answer.statusCode === 409 && !uploaded.error) await supabase.storage.from('payment-proofs').remove([storagePath]).catch(() => {}); // nothing was saved with it
+      return answer;
+    }
     let uploadError = uploaded.error;
     if (uploadError && /exist|duplicate/i.test(uploadError.message || '')) {
       for (let i = 0; i < 6; i++) {
@@ -330,6 +353,11 @@ exports.handler = async (event) => {
       inserted = null;
       if (!numbered || insertError.code !== '23505') break;
       await new Promise(ok => setTimeout(ok, Math.random() * 60));
+    }
+    // No answer from the database (not a refusal): the rows may be in. Look before giving up.
+    if (insertError && !insertError.code) {
+      const { data } = await supabase.from('registrations').select('*').eq('email', shared.email).eq('payment_proof_url', urlData.publicUrl);
+      if (data && data.length === rows.length) { inserted = data; insertError = null; }
     }
     if (insertError || !inserted) throw new Error('Failed to save registration: ' + (insertError ? insertError.message : 'nothing saved'));
 

@@ -18,7 +18,11 @@
         init.headers = h;
       }
     } catch (e) { /* never block a request because of this helper */ }
-    return origFetch.call(this, input, init);
+    return origFetch.call(this, input, init).then(function (r) {
+      // Logins last a day. When one has run out, show the login form, not empty lists.
+      if (r.status === 401 && token && !/-login$/.test(url) && localStorage.getItem(TOKEN_KEY) === token) { localStorage.removeItem(TOKEN_KEY); location.reload(); }
+      return r;
+    });
   };
 })();
 </script>
@@ -488,8 +492,11 @@ function esc(str) {
   if (!str) return "";
   const d = document.createElement("div");
   d.textContent = String(str);
-  return d.innerHTML;
+  return d.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+// A value inside onclick="...": quoted for JavaScript, then for HTML. No quotes around it.
+function jsArg(v) { return esc(JSON.stringify(String(v == null ? '' : v))); }
+
 // The spreadsheet library is big (880 KB) and only the exports use it, so it loads on the first export.
 function loadSheetLibrary() {
     if (window.XLSX) return Promise.resolve();
@@ -553,6 +560,7 @@ function showDashboard() {
 }
 
 function logout() {
+            if (sessionToken) try { fetch('/.netlify/functions/admin-logout', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionToken: sessionToken }) }).catch(function () {}); } catch (e) {}
     sessionToken = '';
     currentUser = '';
     localStorage.removeItem('accomm_session_token');
@@ -610,7 +618,7 @@ function getAccountLabel(a) {
     if (a==='bank_bdo') return '<span class="acct-badge" style="color:#ffbd8a;">BDO (legacy)</span>';
     if (a==='bank_bpi') return '<span class="acct-badge" style="color:#ffbd8a;">BPI - Angelica I.</span>';
     if (a==='bank_gotyme') return '<span class="acct-badge" style="color:#00d4aa;">GoTyme - Abegail M.</span>';
-    return '<span class="acct-badge">' + (a||'--') + '</span>';
+    return '<span class="acct-badge">' + esc(a||'--') + '</span>';
 }
 
 function fmtDate(d) { return d ? new Date(d).toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'}) : '--'; }
@@ -723,13 +731,13 @@ function renderProofCards(proofs, containerId, isResub) {
     proofs.forEach(p => {
         html += `<div class="proof-card ${isResub ? 'resubmitted' : ''}" id="proof-${p.id}">
             <h3>${esc(p.registrant_name)}</h3>
-            <div class="info-line"><strong>Txn Ref #:</strong> <span style="color:#efb866;font-weight:700;">${p.transaction_reference || '<em style="opacity:0.4;">Not provided</em>'}</span></div>
+            <div class="info-line"><strong>Txn Ref #:</strong> <span style="color:#efb866;font-weight:700;">${esc(p.transaction_reference) || '<em style="opacity:0.4;">Not provided</em>'}</span></div>
             <div class="info-line"><strong>Email:</strong> ${esc(p.registrant_email)}</div>
             <div class="info-line"><strong>Type:</strong> <span class="type-badge">${getTypeName(p.accommodation_type)}</span></div>
             <div class="info-line"><strong>Spots:</strong> ${p.spots_requested} person(s)</div>
             <div class="info-line"><strong>Amount:</strong> \u20B1${parseFloat(p.total_amount).toLocaleString()}</div>
-            <div class="info-line"><strong>Sent to:</strong> ${getAccountDisplay(p.payment_account)}</div>
-            <div class="info-line"><strong>Method:</strong> ${p.payment_method || 'GCash'}</div>
+            <div class="info-line"><strong>Sent to:</strong> ${esc(getAccountDisplay(p.payment_account))}</div>
+            <div class="info-line"><strong>Method:</strong> ${esc(p.payment_method || 'GCash')}</div>
             <div class="info-line"><strong>Uploaded:</strong> ${fmtDate(p.payment_proof_uploaded_at)}</div>
             ${isResub ? '<div class="info-line" style="color:#ffbd8a;font-weight:600;">This is a resubmission</div>' : ''}
             ${p.payment_proof_url ? `<img loading="lazy" decoding="async" src="${esc(keepLink(p.payment_proof_url))}" alt="Proof" onclick="window.open(this.src,'_blank')">` : '<div class="empty-state" style="padding:20px;">No image</div>'}
@@ -811,12 +819,12 @@ function renderCombinedProofCards(proofs, containerId, isResub) {
                 <h3 style="margin:0;">${esc(p.registrant_name)}</h3>
                 ${typeLabel}
             </div>
-            <div class="info-line"><strong>Txn Ref #:</strong> <span style="color:#efb866;font-weight:700;">${p.transaction_reference || '<em style="opacity:0.4;">Not provided</em>'}</span></div>
+            <div class="info-line"><strong>Txn Ref #:</strong> <span style="color:#efb866;font-weight:700;">${esc(p.transaction_reference) || '<em style="opacity:0.4;">Not provided</em>'}</span></div>
             <div class="info-line"><strong>Email:</strong> ${esc(p.registrant_email)}</div>
             ${detailsBlock}
             <div class="info-line"><strong>Amount:</strong> \u20B1${parseFloat(p.total_amount || 0).toLocaleString()}</div>
-            <div class="info-line"><strong>Sent to:</strong> ${getAccountDisplay(p.payment_account)}</div>
-            <div class="info-line"><strong>Method:</strong> ${p.payment_method || 'GCash'}</div>
+            <div class="info-line"><strong>Sent to:</strong> ${esc(getAccountDisplay(p.payment_account))}</div>
+            <div class="info-line"><strong>Method:</strong> ${esc(p.payment_method || 'GCash')}</div>
             <div class="info-line"><strong>Uploaded:</strong> ${fmtDate(p.payment_proof_uploaded_at)}</div>
             ${isResub ? '<div class="info-line" style="color:#ffbd8a;font-weight:600;">This is a resubmission</div>' : ''}
             ${p.payment_proof_url ? `<img loading="lazy" decoding="async" src="${esc(keepLink(p.payment_proof_url))}" alt="Proof" onclick="window.open(this.src,'_blank')">` : '<div class="empty-state" style="padding:20px;">No image</div>'}
@@ -1029,7 +1037,7 @@ function renderSearchResults(results) {
             <div class="info-line"><strong>Amount:</strong> \u20B1${parseFloat(r.total_amount).toLocaleString()}</div>
             <div class="info-line"><strong>Status:</strong> ${getStatusBadge(r.payment_status)}</div>
             <div class="info-line"><strong>Account:</strong> ${getAccountLabel(r.payment_account)}</div>
-            <div class="info-line"><strong>Method:</strong> ${r.payment_method||'--'}</div>
+            <div class="info-line"><strong>Method:</strong> ${esc(r.payment_method||'--')}</div>
             <div class="info-line"><strong>Reserved:</strong> ${fmtDate(r.created_at)}</div>
             ${r.payment_proof_url ? `<img src="${esc(r.payment_proof_url)}" alt="Proof" onclick="window.open(this.src,'_blank')">` : ''}
             ${r.notes ? `<div class="info-line"><strong>Notes:</strong> ${esc(r.notes)}</div>` : ''}
@@ -1041,7 +1049,7 @@ function renderSearchResults(results) {
                     <button class="change-btn" onclick="changeType('${r.id}')">Change Type</button>
                     <button class="cancel-btn" onclick="cancelRes('${r.id}')">Cancel</button>` : ''}
                 ${(r.accommodation_type === 'girls_dorm' || r.accommodation_type === 'boys_dorm') && r.payment_status !== 'Cancelled' && r.payment_status !== 'Volunteer' ? `
-                    <button class="change-btn" style="background:rgba(155,89,182,0.18);border:1px solid rgba(155,89,182,0.5);color:#ddb5ee;" onclick="markVolunteer('${r.id}','${esc((r.registrant_name||'').replace(/'/g,"\\\\'"))}')">Remove from Dorm (Volunteer)</button>` : ''}
+                    <button class="change-btn" style="background:rgba(155,89,182,0.18);border:1px solid rgba(155,89,182,0.5);color:#ddb5ee;" onclick="markVolunteer('${r.id}',${jsArg(r.registrant_name)})">Remove from Dorm (Volunteer)</button>` : ''}
                 ${r.payment_status === 'Volunteer' ? '<span style="padding:6px 12px;border-radius:6px;font-size:0.78rem;background:rgba(155,89,182,0.2);color:#ddb5ee;font-weight:700;">VOLUNTEER &middot; spot freed</span>' : ''}
             </div></div>`;
     });
@@ -1071,9 +1079,9 @@ async function changeType(id) {
 async function cancelRes(id) {
     if (!await arCustomConfirm('Cancel this reservation? This will free up the spot.')) return;
     try {
-        const res = await fetch('/.netlify/functions/accommodation-update', {
+        const res = await fetch('/.netlify/functions/cancel-reservation', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reservationId: id, action: 'cancel' })
+            body: JSON.stringify({ reservationId: id })
         });
         if (res.ok) { showAlert('searchAlert', 'Cancelled.', 'success'); doSearch(); loadStats(); }
     } catch (e) { showAlert('searchAlert', e.message, 'error'); }
@@ -1126,7 +1134,7 @@ function renderAllTable(reservations) {
             ? ''
             : '<button class="reject-btn" style="padding:6px 10px;font-size:0.76rem;margin-top:4px;" onclick="openCancelReservationModal(\'' + r.id + '\')">Cancel</button>';
         html += `<tr>
-            <td><strong>${esc(r.registrant_name)}</strong>${r.transaction_reference ? '<br><span style="font-size:0.76rem;color:#efb866;">Txn: ' + r.transaction_reference + '</span>' : ''}<br><span style="font-size:0.76rem;opacity:0.6;">${esc(r.registrant_email)}</span></td>
+            <td><strong>${esc(r.registrant_name)}</strong>${r.transaction_reference ? '<br><span style="font-size:0.76rem;color:#efb866;">Txn: ' + esc(r.transaction_reference) + '</span>' : ''}<br><span style="font-size:0.76rem;opacity:0.6;">${esc(r.registrant_email)}</span></td>
             <td><span class="type-badge">${getTypeName(r.accommodation_type)}</span></td>
             <td>${r.spots_requested}</td>
             <td>\u20B1${parseFloat(r.total_amount).toLocaleString()}</td>
@@ -1138,7 +1146,7 @@ function renderAllTable(reservations) {
                     <button class="approve-btn" style="padding:6px 10px;font-size:0.76rem;" onclick="tableApprove('${r.id}',true)">Approve</button>
                     <button class="reject-btn" style="padding:6px 10px;font-size:0.76rem;" onclick="tableApprove('${r.id}',false)">Reject</button><br>` : ''}
                 ${(r.accommodation_type === 'girls_dorm' || r.accommodation_type === 'boys_dorm') && r.payment_status !== 'Cancelled' && r.payment_status !== 'Volunteer' ? `
-                    <button class="change-btn" style="padding:6px 10px;font-size:0.76rem;margin-top:4px;background:rgba(155,89,182,0.18);border:1px solid rgba(155,89,182,0.5);color:#ddb5ee;" onclick="markVolunteer('${r.id}','${esc((r.registrant_name||'').replace(/'/g,"\\\\'"))}')">Mark Volunteer</button><br>` : ''}
+                    <button class="change-btn" style="padding:6px 10px;font-size:0.76rem;margin-top:4px;background:rgba(155,89,182,0.18);border:1px solid rgba(155,89,182,0.5);color:#ddb5ee;" onclick="markVolunteer('${r.id}',${jsArg(r.registrant_name)})">Mark Volunteer</button><br>` : ''}
                 ${cancelBtn}
             </td>
         </tr>`;
@@ -1153,7 +1161,8 @@ async function tableApprove(id, approve) {
             method:'POST', headers:{'Content-Type':'application/json'},
             body: JSON.stringify({ reservationId: id, approve })
         });
-        if (res.ok) { loadAllReservations(); loadStats(); }
+        if (!res.ok) { const d = await res.json().catch(() => ({})); arCustomAlert(d.error || 'That was not saved. Please try again.'); return; }
+        loadAllReservations(); dropProof(id, 'dorm'); loadNumbers();
     } catch(e) { arCustomAlert(e.message); }
 }
 
@@ -1635,7 +1644,7 @@ function renderTentSearchCard(t) {
     h += '<span style="color:rgba(242,240,243,0.7);font-size:0.82rem;">' + t.tent_size + '-person tent</span>';
     h += '<span style="color:rgba(242,240,243,0.7);font-size:0.82rem;">Canopy ' + t.canopy_number + '</span>';
     if (t.tent_size === 1) h += '<span style="padding:2px 8px;border-radius:4px;font-size:0.72rem;font-weight:700;background:rgba(239,184,102,0.3);color:var(--secondary-gold);">&#9733; SOLO (whitelisted)</span>';
-    if (gt) h += '<span style="padding:2px 8px;border-radius:4px;font-size:0.72rem;font-weight:700;background:rgba(239,184,102,0.15);color:var(--secondary-gold);">' + gt + '</span>';
+    if (gt) h += '<span style="padding:2px 8px;border-radius:4px;font-size:0.72rem;font-weight:700;background:rgba(239,184,102,0.15);color:var(--secondary-gold);">' + esc(gt) + '</span>';
     h += '<span style="color:var(--secondary-gold);font-size:0.82rem;font-weight:600;">' + amount + '</span>';
     h += '<span class="status-badge ' + statusClass + '">' + status + '</span>';
     h += '</div>';
@@ -1687,7 +1696,7 @@ async function loadWaitlist() {
             const statusStyle = `background:${statusColors[w.status]||'gray'};color:${w.status==='Waiting'||w.status==='Notified'?'#2f2937':'white'};`;
             let actions = '';
             if (w.status === 'Waiting') {
-                actions = `<button class="action-btn approve" onclick="notifyWaitlist('${w.id}','${esc(w.registrant_name)}')">Notify</button>
+                actions = `<button class="action-btn approve" onclick="notifyWaitlist('${w.id}',${jsArg(w.registrant_name)})">Notify</button>
                     <button class="action-btn reject" onclick="cancelWaitlist('${w.id}')">Remove</button>`;
             } else if (w.status === 'Notified') {
                 const expires = w.notified_expires_at ? new Date(w.notified_expires_at) : null;
@@ -1888,7 +1897,8 @@ async function exportToExcel() {
                 r.checked_in ? 'Yes' : 'No',
                 '"' + (r.room_assignment||'').replace(/"/g,'""') + '"'
             ];
-            csv += row.join(',') + '\n';
+            // Text that starts like a formula gets a ' in front, so Excel and Sheets show it instead of running it.
+            csv += row.map(c => typeof c === 'string' ? c.replace(/^("?)([=+\-@\t\r])/, "$1'$2") : c).join(',') + '\n';
         });
 
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -2247,7 +2257,7 @@ async function loadRoommateRequests() {
                 h += `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:5px 12px;font-size:0.82rem;">
                     <span style="color:var(--text-light);">${mName}</span>
                     <span style="color:var(--secondary-gold);font-size:0.75rem;">${mPyc}</span>
-                    <button title="Remove from group" onclick="removeRoommateMember('${r.id}', '${mPyc}', '${mName.replace(/'/g, "\\'")}')" style="margin-left:2px;width:18px;height:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;background:rgba(231,76,60,0.15);color:#ffa89c;border:1px solid rgba(231,76,60,0.3);border-radius:50%;font-size:0.75rem;cursor:pointer;padding:0;">&times;</button>
+                    <button title="Remove from group" onclick="removeRoommateMember('${r.id}', ${jsArg(m.pycNumber)}, ${jsArg(m.name)})" style="margin-left:2px;width:18px;height:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;background:rgba(231,76,60,0.15);color:#ffa89c;border:1px solid rgba(231,76,60,0.3);border-radius:50%;font-size:0.75rem;cursor:pointer;padding:0;">&times;</button>
                 </span>`;
             });
             h += `</div>
@@ -3302,27 +3312,16 @@ async function loadAdminAddedReservations() {
     var el = document.getElementById('adminAddedList');
     el.innerHTML = '<div class="empty-state" style="padding:20px;">Loading...</div>';
     try {
-        var res = await fetch('/.netlify/functions/accommodation-list?filter=all');
+        var res = await fetch('/.netlify/functions/accommodation-list?filter=admin_added');
         var data = await res.json();
-        var arr = (data.reservations || []).filter(function(r) { return r.admin_added === true; });
+        var arr = (data.reservations || []).filter(function(r) { return r.admin_added === true && r.payment_status !== 'Cancelled'; });
         if (arr.length === 0) { el.innerHTML = '<div class="empty-state" style="padding:20px;">No admin-added reservations yet.</div>'; return; }
-
-        // Fetch all registrations once so we can map registration_id -> PYC for display
-        var pycMap = {};
-        try {
-            var regsRes = await fetch('/.netlify/functions/admin-list-all?view=pyc');
-            var regsData = await regsRes.json();
-            var allRegs = Array.isArray(regsData) ? regsData : (regsData.registrations || []);
-            allRegs.forEach(function(reg) {
-                if (reg.id) pycMap[reg.id] = reg.confirmation_number || '';
-            });
-        } catch (e) { /* PYC display is best-effort; show -- if the lookup fails */ }
 
         var typeNames = { girls_dorm: "Girls' Dorm", boys_dorm: "Boys' Dorm", camping: 'Camping' };
         var h = '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;"><table style="width:100%;border-collapse:collapse;font-size:0.85rem;">';
         h += '<thead><tr style="background:rgba(239,184,102,0.08);"><th style="text-align:left;padding:9px;color:var(--secondary-gold);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">Name</th><th style="text-align:left;padding:9px;color:var(--secondary-gold);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">Email</th><th style="text-align:left;padding:9px;color:var(--secondary-gold);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">PYC</th><th style="text-align:left;padding:9px;color:var(--secondary-gold);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">Type</th><th style="text-align:center;padding:9px;color:var(--secondary-gold);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">Spots</th><th style="text-align:left;padding:9px;color:var(--secondary-gold);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">Created</th><th style="padding:9px;width:40px;"></th></tr></thead><tbody>';
         arr.forEach(function(r) {
-            var pyc = (r.registration_id && pycMap[r.registration_id]) ? pycMap[r.registration_id] : '--';
+            var pyc = r.confirmation_number || '--';
             h += '<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">';
             h += '<td style="padding:9px;"><strong>' + esc(r.registrant_name) + '</strong></td>';
             h += '<td style="padding:9px;font-size:0.82rem;color:rgba(242,240,243,0.82);">' + esc(r.registrant_email) + '</td>';
@@ -3330,7 +3329,7 @@ async function loadAdminAddedReservations() {
             h += '<td style="padding:9px;">' + esc(typeNames[r.accommodation_type] || r.accommodation_type) + '</td>';
             h += '<td style="padding:9px;text-align:center;">' + (r.spots_requested || 1) + '</td>';
             h += '<td style="padding:9px;font-size:0.78rem;color:rgba(242,240,243,0.7);">' + new Date(r.created_at).toLocaleDateString() + '</td>';
-            h += '<td style="padding:9px;text-align:center;"><button onclick="cancelAdminAddedReservation(\'' + esc(r.id) + '\',\'' + esc(r.registrant_name) + '\')" title="Cancel this reservation" style="background:rgba(231,76,60,0.15);color:#ffa89c;border:1px solid rgba(231,76,60,0.3);border-radius:5px;padding:5px 9px;cursor:pointer;font-size:0.78rem;font-weight:700;">Cancel</button></td>';
+            h += '<td style="padding:9px;text-align:center;"><button onclick="cancelAdminAddedReservation(\'' + esc(r.id) + '\',' + jsArg(r.registrant_name) + ')" title="Cancel this reservation" style="background:rgba(231,76,60,0.15);color:#ffa89c;border:1px solid rgba(231,76,60,0.3);border-radius:5px;padding:5px 9px;cursor:pointer;font-size:0.78rem;font-weight:700;">Cancel</button></td>';
             h += '</tr>';
         });
         h += '</tbody></table></div>';
@@ -3343,10 +3342,10 @@ async function loadAdminAddedReservations() {
 async function cancelAdminAddedReservation(id, name) {
     if (!await arCustomConfirm('Cancel reservation for ' + name + '?\n\nThis will mark it as Cancelled and free up the spot.')) return;
     try {
-        var res = await fetch('/.netlify/functions/approve-accommodation', {
+        var res = await fetch('/.netlify/functions/cancel-reservation', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reservationId: id, approve: false, reason: 'Cancelled by admin (volunteer reservation)' })
+            body: JSON.stringify({ reservationId: id })
         });
         var data = await res.json();
         if (res.ok && data.success) {

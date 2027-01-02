@@ -1,4 +1,5 @@
 const { readsOnly } = require('./admin-auth-helper');
+const { readAll } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 exports.handler = async (event, context) => {
@@ -14,10 +15,10 @@ exports.handler = async (event, context) => {
         .from('accommodation_types')
         .select('*')
         .eq('is_active', true),
-      supabase
+      readAll(later => supabase
         .from('accommodation_reservations')
-        .select('accommodation_type, spots_requested, payment_status, checked_in')
-        .not('payment_status', 'eq', 'Cancelled'),
+        .select('accommodation_type, spots_requested, payment_status, checked_in', later ? {} : { count: 'exact' })
+        .not('payment_status', 'eq', 'Cancelled').order('id')).then(data => ({ data }), error => ({ error })),
       supabase
         .from('accommodation_waitlist')
         .select('accommodation_type, spots_requested, status')

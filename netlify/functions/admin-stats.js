@@ -22,7 +22,7 @@ exports.handler = async (event, context) => {
     let registrations = await readAll(later => supabase
       .from('registrations')
       .select('other_source, payment_status, checked_in, location_type, region, gender, pyc_count, age, meal_plan, tshirt_size', later ? {} : { count: 'exact' })
-      .order('id'), 3);
+      .order('id'), 4);
 
     registrations = registrations.filter(r => !isTest(r)); // staff test sign-ups don't count
 

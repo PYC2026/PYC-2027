@@ -65,7 +65,7 @@ async function lookupConfirmationNumber(reservation) {
       const { data } = await supabase
         .from('registrations')
         .select('confirmation_number')
-        .ilike('email', reservation.registrant_email)
+        .ilike('email', String(reservation.registrant_email).replace(/[\\%_]/g, '\\$&'))
         .not('confirmation_number', 'is', null)
         .order('created_at', { ascending: false })
         .limit(1)

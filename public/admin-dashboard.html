@@ -18,7 +18,11 @@
         init.headers = h;
       }
     } catch (e) { /* never block a request because of this helper */ }
-    return origFetch.call(this, input, init);
+    return origFetch.call(this, input, init).then(function (r) {
+      // Logins last a day. When one has run out, show the login form, not empty lists.
+      if (r.status === 401 && token && !/-login$/.test(url) && localStorage.getItem(TOKEN_KEY) === token) { localStorage.removeItem(TOKEN_KEY); location.reload(); }
+      return r;
+    });
   };
 })();
 </script>
@@ -809,12 +813,14 @@
                     body: JSON.stringify({ sessionToken: token })
                 });
 
+                // Only a clear "no" signs anyone out; a hiccup doesn't. Every list still checks the login itself.
+                if (response.status >= 500) return true;
                 const result = await response.json();
                 // Check if valid AND user has admin role
                 return result.valid === true && result.role === 'admin';
             } catch (error) {
                 console.error('Session validation error:', error);
-                return false;
+                return true;
             }
         }
 
@@ -950,6 +956,9 @@
             let totalSentThisRun = 0;
             let totalFailedThisRun = 0;
             const allFailedEmails = [];
+            const skip = []; // refused addresses: tried once per press, so they can't hold up everyone behind them
+            let badBatches = 0;
+            let unsure = 0;  // begun but never confirmed by the mail service
             let safetyCounter = 0; // hard cap on loop iterations as a backstop
 
             try {
@@ -962,7 +971,7 @@
                     const response = await fetch('/.netlify/functions/send-reminder', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ batchSize: 25 })
+                        body: JSON.stringify({ batchSize: 25, skip: skip })
                     });
 
                     // Robust parse — a timeout could return non-JSON
@@ -974,12 +983,14 @@
                     }
 
                     if (!response.ok || !data.success) {
-                        throw new Error(data.error || data.message || 'Failed to send a batch.');
+                        throw new Error(data.message || data.error || 'Failed to send a batch.');
                     }
 
                     totalSentThisRun += (data.sent || 0);
                     totalFailedThisRun += (data.failed || 0);
                     if (Array.isArray(data.failedEmails)) allFailedEmails.push.apply(allFailedEmails, data.failedEmails);
+                    if (Array.isArray(data.failedIds)) skip.push.apply(skip, data.failedIds);
+                    unsure = data.unsure || 0;
 
                     // Live progress on the button
                     const totalPaid = data.totalPaid || 0;
@@ -989,10 +1000,10 @@
                     if (data.done || (data.sent === 0 && data.remaining === 0)) {
                         break;
                     }
-                    // If a batch sent 0 but still reports remaining, all of them failed —
-                    // stop to avoid an infinite loop hammering a broken send.
-                    if (data.sent === 0 && data.remaining > 0) {
-                        throw new Error('A batch failed to send (' + data.failed + ' errors). Stopped to avoid a loop. Check Brevo, then click to resume. Failed: ' + (data.failedEmails||[]).slice(0,5).join(', '));
+                    // Three whole batches failed in a row: that is the mail service, not a few wrong addresses, so stop.
+                    badBatches = data.sent === 0 && !data.busy ? badBatches + 1 : 0;
+                    if (badBatches >= 3) {
+                        throw new Error('Three batches in a row failed to send (' + (data.failed || 0) + ' refused). Check Brevo, then click to resume. ' + (data.failedEmails||[]).slice(0,5).join(', '));
                     }
 
                     // Tiny pause between batches to be gentle on Brevo's rate limit
@@ -1003,9 +1014,10 @@
                 if (totalFailedThisRun > 0) {
                     msg += '\n' + totalFailedThisRun + ' failed' + (allFailedEmails.length ? ' (e.g. ' + allFailedEmails.slice(0,5).join(', ') + ')' : '') + '. Click again to retry just those.';
                 }
-                alert(msg);
+                if (unsure > 0) msg += '\n' + unsure + ' could not be confirmed by the mail service. They are not mailed again automatically.';
+                adminConfirm(msg, 'OK');
             } catch (error) {
-                alert('Stopped: ' + error.message + '\n\nSent this run before stopping: ' + totalSentThisRun + '. Your progress is saved — click the button again to resume where it left off.');
+                adminConfirm('Stopped: ' + error.message + '\n\nSent this run before stopping: ' + totalSentThisRun + '. Your progress is saved — click the button again to resume where it left off.', 'OK');
             } finally {
                 _reminderRunning = false;
                 btn.disabled = false;
@@ -1225,7 +1237,7 @@
                     const current = sel.value;
                     var opts = '<option value="all">All accounts</option>';
                     Object.keys(accounts).sort().forEach(function(a) {
-                        opts += '<option value="' + a.replace(/"/g, '&quot;') + '">' + accountLabel(a) + '</option>';
+                        opts += '<option value="' + a.replace(/"/g, '&quot;') + '">' + esc(accountLabel(a)) + '</option>';
                     });
                     opts += '<option value="__none__">(no account recorded)</option>';
                     sel.innerHTML = opts;
@@ -1838,7 +1850,7 @@
                 const current = sel.value;
                 var opts = '<option value="all">All accounts</option>';
                 Object.keys(accounts).sort().forEach(function(a) {
-                    opts += '<option value="' + a.replace(/"/g, '&quot;') + '">' + accountLabel(a) + '</option>';
+                    opts += '<option value="' + a.replace(/"/g, '&quot;') + '">' + esc(accountLabel(a)) + '</option>';
                 });
                 opts += '<option value="__none__">(no account recorded)</option>';
                 sel.innerHTML = opts;
@@ -1903,6 +1915,21 @@
             renderPayments(filtered);
         }
 
+        // The tab is opened at the tap (phones block one opened later); the screenshot's link follows.
+        async function openProof(id) {
+            const tab = window.open('', '_blank');
+            try {
+                const res = await fetch('/.netlify/functions/admin-list-all?view=proof&id=' + encodeURIComponent(id));
+                const found = await res.json();
+                const link = res.ok && found[0] && found[0].payment_proof_url;
+                if (!link) throw new Error('The screenshot could not be opened. Please refresh the list and try again.');
+                if (tab) tab.location.href = link; else window.location.href = link;
+            } catch (e) {
+                if (tab) tab.close();
+                showAlert('paymentsAlert', e.message, 'error');
+            }
+        }
+
         function renderPayments(rows) {
             const listEl = document.getElementById('paymentsList');
             const summaryEl = document.getElementById('paymentsSummary');
@@ -1940,7 +1967,7 @@
                     '<td>&#8369;' + amt + '</td>' +
                     '<td><span class="status-badge ' + (r.payment_status === 'Paid' ? 'status-paid' : 'status-pending') + '">' + (r.payment_status || '--') + '</span></td>' +
                     '<td>' + dStr + '</td>' +
-                    '<td>' + (r.payment_proof_url ? '<a href="' + esc(r.payment_proof_url) + '" target="_blank" style="color:var(--secondary-gold);">View</a>' : '--') + '</td>' +
+                    '<td>' + (r.payment_proof_url ? '<a href="#" onclick="openProof(\'' + esc(r.id) + '\');return false;" style="color:var(--secondary-gold);">View</a>' : '--') + '</td>' +
                     '</tr>';
             });
             html += '</tbody></table>' + moreRowsButton(rows, 'paymentsList');

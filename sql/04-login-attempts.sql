@@ -1,6 +1,6 @@
 -- 04-login-attempts.sql
 -- Optional but recommended: keeps the count of wrong staff logins in the database, so the
--- limit (5 wrong tries, then a 15 minute wait) holds across every copy of the server and
+-- limit (15 wrong tries per address and login name, then a 15 minute wait) holds across every copy of the server and
 -- survives restarts. Without this table the count lives in the server's memory only.
 -- The site uses the table as soon as it exists; no code change is needed.
 -- Safe to run more than once. Undo: DROP TABLE public.login_attempts;
