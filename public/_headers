@@ -2,10 +2,8 @@
 /*.css
   Cache-Control: public, max-age=604800
 
-# Scripts are checked for a newer copy on every visit, so registration-switch.js
-# takes effect at once instead of up to a week later.
-/*.js
-  Cache-Control: public, max-age=0, must-revalidate
+# Scripts have no rule here on purpose: Netlify's default checks for a newer copy on every
+# visit, so registration-switch.js takes effect at once. (/vendor and /img are in netlify.toml.)
 
 # HTML pages - short cache with revalidation
 /*.html

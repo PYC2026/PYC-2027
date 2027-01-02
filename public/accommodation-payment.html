@@ -16,9 +16,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="PYC 2027 — Accommodation Payment">
     <meta name="twitter:image" content="https://pyc2027.netlify.app/img/theme/share.jpg">
-    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bebas-neue-latin.woff2" crossorigin>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root {
@@ -157,7 +155,7 @@
         @keyframes pyc-glow { 0%,100%{box-shadow:0 0 10px rgba(239,184,102,0.2);} 50%{box-shadow:0 0 20px rgba(239,184,102,0.45);} }
         @media(max-width:480px) { .pyc-dot{width:26px;height:26px;font-size:0.65rem;border-width:2px;} .pyc-lbl{font-size:0.55rem;max-width:55px;} .pyc-steps::before{left:0;right:0;} .pyc-line{left:0;} }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=3"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="stars" id="stars"></div>
@@ -170,6 +168,7 @@
                 <div class="pyc-s done"><div class="pyc-dot">✓</div><div class="pyc-lbl">Book Lodging</div></div><div class="pyc-s now"><div class="pyc-dot">2</div><div class="pyc-lbl">Pay Lodging</div></div><div class="pyc-s "><div class="pyc-dot">3</div><div class="pyc-lbl">All Done!</div></div>
             </div>
             <div class="pyc-hint">Step 2 of 3 — Upload your lodging payment proof</div>
+            <script src="/shrink-photo.js"></script>
             <script>
             (function(){var s=document.getElementById('pycSteps');var l=document.getElementById('pycLine');var now=s.querySelector('.pyc-s.now .pyc-dot');if(!s||!l||!now)return;function calc(){var sr=s.getBoundingClientRect();var nr=now.getBoundingClientRect();var edge=nr.left-sr.left;l.style.width=edge+'px';l.style.left='0px';}calc();window.addEventListener('resize',calc);})();
             </script>
@@ -342,7 +341,7 @@
                 + '<div style="font-size:12px;color:rgba(242,240,243,0.7);">'+b.bank+'</div>'
                 + '<div style="font-size:14px;font-weight:700;color:#efb866;margin-top:2px;">'+b.name+'</div>'
                 + '<div style="'+numStyle+'">'+b.number+'</div>'
-                + '<img src="'+b.qr+'" alt="QR" style="display:none;width:100%;max-width:220px;margin:10px auto 0;border-radius:8px;" class="bqr">'
+                + '<img loading="lazy" src="'+b.qr+'" alt="QR" style="display:none;width:100%;max-width:220px;margin:10px auto 0;border-radius:8px;" class="bqr">'
                 + '</div>';
         });
         document.getElementById('bankOptionsList').innerHTML = bhtml;
@@ -401,7 +400,15 @@
 
             try {
                 const reader = new FileReader();
+                // The picture could not be read, or the connection dropped: say so and free the button.
+                const failed = function(err) {
+                    showAlert(err && !/^(TypeError|TimeoutError|AbortError)$/.test(err.name) ? 'Error: ' + err.message : 'Could not reach the server. Check your connection and try again.', 'error');
+                    btn.disabled = false; btn.innerHTML = 'Submit Payment Proof';
+                };
+                reader.onerror = function() { failed(reader.error); };
                 reader.onload = async function(ev) {
+                    try {
+                    const photo = await shrinkIfBig(ev.target.result, file.size);
                     const res = await fetch('/.netlify/functions/upload-accommodation-proof', {
                         method: 'POST',
                         headers: {'Content-Type':'application/json'},
@@ -410,7 +417,7 @@
                             cartItems: cartItems.length > 0 ? cartItems : null,
                             ownPyc: sessionStorage.getItem('accommLookupPyc') || '',
                             registrantEmail: cartEmail || null,
-                            imageBase64: ev.target.result,
+                            imageBase64: photo,
                             fileName: file.name,
                             paymentMethod: method,
                             paymentAccount: method === 'Bank Transfer' ? 'bank_' + selectedBankId : paymentAccount,
@@ -420,11 +427,12 @@
                     const data = await res.json();
                     if (res.ok && data.success) {
                         document.getElementById('loadingOverlay').classList.add('active');
-                        setTimeout(() => { window.location.href = '/accommodation-success'; }, 1500);
+                        window.location.href = '/accommodation-success';
                     } else {
                         showAlert(data.error || 'Upload failed.', 'error');
                         btn.disabled = false; btn.innerHTML = 'Submit Payment Proof';
                     }
+                    } catch (err) { failed(err); }
                 };
                 reader.readAsDataURL(file);
             } catch (err) {

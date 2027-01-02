@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register — PYC 2027</title>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bebas-neue-latin.woff2" crossorigin>
     <style>
         :root {
             --primary-navy: #2f2937;
@@ -284,7 +284,7 @@
             .btn-back { flex: 0 0 90px; }
         }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=3"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="topbar">
@@ -1271,7 +1271,9 @@
             fetch('/.netlify/functions/submit-registration-with-payment', {
                 method: 'POST',
                 headers: testerToken ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + testerToken } : { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payload),
+                // A connection that died without saying so: after two minutes, ask to tap Submit again.
+                signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(120000) : undefined
             }).then(function(res) {
                 return res.text().then(function(text) {
                     var data = null;
@@ -1284,7 +1286,7 @@
             }).then(function(data) {
                 showDone(data);
             }).catch(function(err) {
-                var msg = err && err.message && err.message !== 'Failed to fetch' && err.message !== 'Load failed'
+                var msg = err && err.message && !/^(TypeError|TimeoutError|AbortError)$/.test(err.name)
                     ? err.message
                     : 'Could not reach the server. Check your connection and tap Submit again — you won\'t be registered twice.';
                 setSubmitStatus(msg, 'error');
@@ -1356,8 +1358,12 @@
             var saved = null;
             try { saved = sessionStorage.getItem('pycTester'); } catch (e) {}
             if (!PYC_REGISTRATION.open && !saved) return; // held: the notice stays, nothing is asked for
-            fetch('/.netlify/functions/registration-config', { cache: 'no-store', headers: saved ? { 'Authorization': 'Bearer ' + saved } : {} })
-                .then(function(r) { return r.json().then(function(c) { if (r.status === 403) c.held = true; else if (!r.ok) throw new Error('config'); return c; }); })
+            var ask = function(triesLeft) { // a weak signal gets two more tries before the message below
+                return fetch('/.netlify/functions/registration-config', { cache: 'no-store', headers: saved ? { 'Authorization': 'Bearer ' + saved } : {} })
+                    .then(function(r) { return r.json().then(function(c) { if (r.status === 403) c.held = true; else if (!r.ok) throw new Error('config'); return c; }); })
+                    .catch(function(e) { if (!triesLeft) throw e; return new Promise(function(ok) { setTimeout(ok, 1500); }).then(function() { return ask(triesLeft - 1); }); });
+            };
+            ask(2)
                 .then(function(c) {
                     if (c.held) { // the login ran out, or registration is closed
                         try { sessionStorage.removeItem('pycTester'); } catch (e) {}
