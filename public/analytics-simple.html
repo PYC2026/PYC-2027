@@ -496,11 +496,13 @@
                     body: JSON.stringify({ sessionToken: token })
                 });
                 
+                // Only a clear "no" signs anyone out; a hiccup doesn't. Every list still checks the login itself.
+                if (response.status >= 500) return true;
                 const result = await response.json();
                 return result.valid === true && result.role === 'admin';
             } catch (error) {
                 console.error('Session validation error:', error);
-                return false;
+                return true;
             }
         }
 
@@ -554,6 +556,7 @@
             }
         }
 
+        function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
         function updateTable(visitors) {
             const tbody = document.getElementById('visitorsTable');
             
@@ -569,9 +572,9 @@
                 
                 return `
                     <tr>
-                        <td>${v.ip_address}</td>
-                        <td>${country === 'Philippines' || country === 'PH' ? '🇵🇭 ' : ''}${country}</td>
-                        <td>${city}</td>
+                        <td>${esc(v.ip_address)}</td>
+                        <td>${country === 'Philippines' || country === 'PH' ? '🇵🇭 ' : ''}${esc(country)}</td>
+                        <td>${esc(city)}</td>
                         <td>${time}</td>
                     </tr>
                 `;
@@ -589,6 +592,7 @@
         }
 
         function logout() {
+            if (sessionToken) try { fetch('/.netlify/functions/admin-logout', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionToken: sessionToken }) }).catch(function () {}); } catch (e) {}
             localStorage.removeItem('analyticsSessionToken');
             localStorage.removeItem('analyticsUsername');
             document.getElementById('analyticsScreen').style.display = 'none';

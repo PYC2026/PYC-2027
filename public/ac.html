@@ -8,17 +8,20 @@
   var TOKEN_KEY = 'accommCheckinToken';
   var origFetch = window.fetch;
   window.fetch = function (input, init) {
+    var url = '', token = null;
     try {
-      var url = typeof input === 'string' ? input : (input && input.url) || '';
-      var token = localStorage.getItem(TOKEN_KEY);
+      url = typeof input === 'string' ? input : (input && input.url) || '';
+      token = localStorage.getItem(TOKEN_KEY);
       if (token && url.indexOf('/.netlify/functions/') !== -1) {
         init = init || {};
         var h = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
         if (!h.has('Authorization')) h.set('Authorization', 'Bearer ' + token);
         init.headers = h;
+        // No answer after 15 seconds (a phone that changed networks)? Stop waiting and say so.
+        if (!init.signal && window.AbortSignal && AbortSignal.timeout) init.signal = AbortSignal.timeout(15000);
       }
     } catch (e) { /* never block a request because of this helper */ }
-    return origFetch.call(this, input, init);
+    return origFetch.call(this, input, init).then(function (r) { if (r.status === 401 && token && !/-login$/.test(url)) { logout(); showAlert('loginAlert', 'Please log in again to go on.', 'error'); } return r; });
   };
 })();
 </script>
@@ -246,7 +249,9 @@
         // Stars
         (function(){const c=document.getElementById('stars');const z=['top','bottom','left','right'];for(let i=0;i<50;i++){const s=document.createElement('div');s.className='star';const zone=z[Math.floor(Math.random()*4)];let l,t;if(zone==='top'){l=Math.random()*100;t=Math.random()*20;}else if(zone==='bottom'){l=Math.random()*100;t=80+Math.random()*20;}else if(zone==='left'){l=Math.random()*15;t=20+Math.random()*60;}else{l=85+Math.random()*15;t=20+Math.random()*60;}const sz=Math.random()*3+2;s.style.cssText=`width:${sz}px;height:${sz}px;left:${l}%;top:${t}%;animation-delay:${Math.random()*3}s;animation-duration:${Math.random()*2+2}s;`;c.appendChild(s);}})();
 
-        function esc(s) { if(!s) return ''; const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+        function esc(s) { if(!s) return ''; const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+        // A value inside onclick="...": quoted for JavaScript, then for HTML. No quotes around it.
+        function jsArg(v) { return esc(JSON.stringify(String(v == null ? '' : v))); }
 
         let sessionToken = null;
         let currentSearchType = 'name';
@@ -329,24 +334,15 @@
                 let viaAdmin = false;
                 let response = await fetch('/.netlify/functions/accommodation-login', {
                     method: 'POST', headers: {'Content-Type':'application/json'},
-                    body: JSON.stringify({ username, password })
+                    body: JSON.stringify({ username, password, desk: true })
                 });
                 let result = await response.json();
 
-                if (!response.ok || !result.success) {
-                    // Try admin login as fallback (accepts ADMIN_USERNAME and CHECKIN_USERNAME)
-                    response = await fetch('/.netlify/functions/admin-login', {
-                        method: 'POST', headers: {'Content-Type':'application/json'},
-                        body: JSON.stringify({ username, password })
-                    });
-                    result = await response.json();
-                    // Both 'admin' and 'checkin' roles get full access on ac.html
-                    if (response.ok && result.success) viaAdmin = true;
-                }
+                viaAdmin = result.role === 'admin' || result.role === 'checkin';
 
                 if (response.ok && result.success) {
                     sessionToken = result.sessionToken;
-                    isAdmin = viaAdmin;
+                    isAdmin = viaAdmin = true; // the server lets every login that opens this page move a person
                     localStorage.setItem('accommCheckinToken', sessionToken);
                     localStorage.setItem('accommCheckinUser', username);
                     localStorage.setItem('accommCheckinIsAdmin', viaAdmin ? '1' : '0');
@@ -369,6 +365,7 @@
         }
 
         function logout() {
+            if (sessionToken) try { fetch('/.netlify/functions/admin-logout', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionToken: sessionToken }) }).catch(function () {}); } catch (e) {}
             sessionToken = null;
             isAdmin = false;
             localStorage.removeItem('accommCheckinToken');
@@ -431,7 +428,11 @@
                     return;
                 }
                 const data = parsed.data;
-                if (!data.success || !data.halls) {
+                if (!data.success) {
+                    content.innerHTML = '<p style="color:#ffb3a8;">The room map could not be loaded: ' + esc(data.error || 'please try again') + ' Tap "Refresh Map" to try again.</p>';
+                    return;
+                }
+                if (!data.halls) {
                     content.innerHTML = '<p style="color:rgba(242,240,243,0.7);">No room assignments yet. Run Auto-Assign Rooms on the accommodation dashboard first.</p>';
                     _roomMap = null;
                     return;
@@ -527,7 +528,7 @@
                     var border = straggler ? '#f39c12' : (allChecked ? 'rgba(39,174,96,0.5)' : 'rgba(239,184,102,0.15)');
                     var memberRows = members.map(function(m) {
                         var ci = memberCheckedIn(m);
-                        var moveBtn = isAdmin ? '<button class="btn-outline" style="padding:4px 10px;font-size:0.72rem;" onclick="promptMove(\'' + esc(m.pycNumber) + '\',\'' + esc(m.name).replace(/'/g,"\\'") + '\')">Move</button>' : '';
+                        var moveBtn = isAdmin ? '<button class="btn-outline" style="padding:4px 10px;font-size:0.72rem;" onclick="promptMove(' + jsArg(m.pycNumber) + ',' + jsArg(m.name) + ')">Move</button>' : '';
                         return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04);">' +
                             '<span style="font-size:0.82rem;">' + (ci ? '<span style="color:#4cd68a;">&#10003; </span>' : '') + esc(m.name) + ' <span style="color:#efb866;font-size:0.72rem;">' + esc(m.pycNumber) + '</span></span>' +
                             moveBtn + '</div>';
@@ -711,7 +712,7 @@
                         var mateList = roommates.length > 0
                             ? roommates.map(function(m){ return '<li style="padding:2px 0;">' + esc(m.name) + ' <span style="color:#efb866;font-size:0.72rem;">' + esc(m.pycNumber) + '</span>' + (memberCheckedIn(m) ? ' <span style="color:#4cd68a;font-size:0.72rem;">&#10003; in</span>' : '') + '</li>'; }).join('')
                             : '<li style="color:rgba(242,240,243,0.7);">No roommates yet</li>';
-                        var moveBtn = isAdmin ? '<button class="btn-outline" style="padding:5px 12px;font-size:0.75rem;margin-top:8px;" onclick="promptMove(\'' + esc(p.member.pycNumber) + '\',\'' + esc(p.member.name).replace(/'/g,"\\'") + '\')">Move to another room</button>' : '';
+                        var moveBtn = isAdmin ? '<button class="btn-outline" style="padding:5px 12px;font-size:0.75rem;margin-top:8px;" onclick="promptMove(' + jsArg(p.member.pycNumber) + ',' + jsArg(p.member.name) + ')">Move to another room</button>' : '';
                         return '<div style="margin-top:10px;padding:10px;background:rgba(155,89,182,0.08);border:1px solid rgba(155,89,182,0.25);border-radius:8px;">' +
                             '<div style="font-weight:600;color:#ddb5ee;font-size:0.85rem;">' + esc(p.hall) + ' &middot; Room ' + p.room.room_number + '</div>' +
                             '<div style="font-size:0.75rem;color:rgba(242,240,243,0.7);margin:6px 0 3px;">Roommates:</div>' +

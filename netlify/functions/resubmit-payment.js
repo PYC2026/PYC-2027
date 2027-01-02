@@ -112,40 +112,46 @@ exports.handler = async (event, context) => {
       transaction_reference: String(transactionReference || '').replace(/[<>]/g, '').trim().slice(0, 100) || null
     };
 
+    const justHandled = { statusCode: 409, headers, body: JSON.stringify({ error: 'This payment was just handled by the PYC team. Please check your email.' }) };
     if (registration.group_id) {
       // Update ALL group members
-      const { error: updateError } = await supabase
+      const { data: changed, error: updateError } = await supabase
         .from('registrations')
         .update(updateData)
         .eq('group_id', registration.group_id)
-        .in('payment_status', CAN_RESUBMIT);
+        .in('payment_status', CAN_RESUBMIT).select('id');
 
       if (updateError) {
         console.error('Update error:', updateError && updateError.message);
         throw new Error('Failed to update registration: ' + updateError.message);
       }
+      if (!changed.length) return justHandled;
     } else {
-      const { error: updateError } = await supabase
+      const { data: changed, error: updateError } = await supabase
         .from('registrations')
         .update(updateData)
-        .eq('id', registration.id);
+        .eq('id', registration.id)
+        .in('payment_status', CAN_RESUBMIT).select('id'); // never undo an approval made while the picture uploaded
 
       if (updateError) {
         console.error('Update error:', updateError && updateError.message);
         throw new Error('Failed to update registration: ' + updateError.message);
       }
+      if (!changed.length) return justHandled;
     }
 
     // Ensure confirmation_number exists before emailing
     if (!registration.confirmation_number) {
       try {
-        const { data: allNums } = await supabase.from('registrations').select('confirmation_number').not('confirmation_number', 'is', null)
-          .lt('confirmation_number', REAL_NUMBERS_BELOW) // test sign-ups have their own numbers
-          .order('confirmation_number', { ascending: false }).limit(1000);
-        let nextNum = 1;
-        if (allNums) { allNums.forEach(r => { const p = parseInt((r.confirmation_number||'').replace('PYC-',''),10); if (!isNaN(p) && p >= nextNum) nextNum = p + 1; }); }
-        registration.confirmation_number = 'PYC-' + String(nextNum).padStart(4, '0');
-        await supabase.from('registrations').update({ confirmation_number: registration.confirmation_number }).eq('id', registration.id);
+        for (let i = 0; i < 6 && !registration.confirmation_number; i++) {
+          const { data: top } = await supabase.from('registrations').select('confirmation_number').not('confirmation_number', 'is', null)
+            .lt('confirmation_number', REAL_NUMBERS_BELOW) // test sign-ups have their own numbers
+            .order('confirmation_number', { ascending: false }).limit(1);
+          const next = (top && top[0] ? parseInt(top[0].confirmation_number.replace('PYC-', ''), 10) : 0) + 1 + i;
+          const { data: saved } = await supabase.from('registrations').update({ confirmation_number: 'PYC-' + String(next).padStart(4, '0') })
+            .eq('id', registration.id).is('confirmation_number', null).select('confirmation_number');
+          if (saved && saved[0]) registration.confirmation_number = saved[0].confirmation_number; // refused when someone else just took it
+        }
       } catch (e) { console.error('Conf num gen error:', e.message); }
     }
 

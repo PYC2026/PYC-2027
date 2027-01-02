@@ -1,5 +1,5 @@
 const { guardedReads, noLogin } = require('./admin-auth-helper');
-const { readAll } = require('./rows-helper');
+const { bookedRows, bookedTest } = require('./roommate-requests');
 const { createClient } = require('@supabase/supabase-js');
 
 // Admin tool: manually add a registered delegate to an existing roommate request.
@@ -44,9 +44,9 @@ exports.handler = async (event) => {
 
     // 1. The login, every active group, the person and the reservations with a screenshot, together
     const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
-      supabase.from('roommate_requests').select('id, requester_name, requester_pyc, requester_gender, requester_registration_id, requested_members').eq('status', 'Active'),
+      supabase.from('roommate_requests').select('id, requester_name, requester_pyc, requester_gender, requester_email, requester_registration_id, requested_members').eq('status', 'Active'),
       supabase.from('registrations').select('id, first_name, last_name, email, gender, confirmation_number').eq('confirmation_number', pycNumber),
-      readAll(() => supabase.from('accommodation_reservations').select('registration_id, registrant_email', { count: 'exact' }).in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']).order('id')).then(rows => ({ data: rows }))
+      bookedRows(supabase).then(data => ({ data }))
     ]));
     if (denied) return denied;
     const [{ data: allReqs, error: reqErr }, { data: matches, error: e2 }, { data: validReservations, error: e3 }] = data;
@@ -90,11 +90,11 @@ exports.handler = async (event) => {
 
     // 4. Check person isn't already in any roommate group (including this one)
     // Preflight: gather valid reservation owners (so stale rejected requests don't block)
-    const validRegIds = new Set((validReservations || []).map(function(r) { return r.registration_id; }).filter(Boolean));
+    const isBooked = bookedTest(validReservations || []);
 
     // Check if they made their own request
     const ownReqs = (allReqs || []).filter(r => r.requester_pyc === pycNumber);
-    const blockingOwn = (ownReqs || []).filter(function(r) { return validRegIds.has(r.requester_registration_id); });
+    const blockingOwn = (ownReqs || []).filter(function(r) { return isBooked(r); });
     if (blockingOwn.length > 0) {
       return { statusCode: 400, headers, body: JSON.stringify({
         error: person.first_name + ' ' + person.last_name + ' already has their own roommate request. Cancel theirs first.'
@@ -103,7 +103,7 @@ exports.handler = async (event) => {
 
     // Check if they're in someone else's request
     for (const req of (allReqs || [])) {
-      if (!validRegIds.has(req.requester_registration_id)) continue; // stale, ignore
+      if (!isBooked(req)) continue; // stale, ignore
       const mbrs = Array.isArray(req.requested_members) ? req.requested_members : [];
       for (const m of mbrs) {
         if (m.pycNumber && m.pycNumber.toUpperCase() === pycNumber) {

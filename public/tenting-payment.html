@@ -470,7 +470,7 @@
                     } else { track.classList.add('resetting'); handle.style.left = '4px'; fill.style.width = '0px'; label.style.opacity = '0.5'; currentX = 0; }
                 }
                 handle.addEventListener('mousedown', onStart); handle.addEventListener('touchstart', onStart, { passive: true });
-                window.addEventListener('mousemove', onMove); window.addEventListener('touchmove', onMove, { passive: false });
+                window.addEventListener('mousemove', onMove); handle.addEventListener('touchmove', onMove, { passive: false });
                 window.addEventListener('mouseup', onEnd); window.addEventListener('touchend', onEnd);
                 var observer = new MutationObserver(function() {
                     if (completed && !hiddenBtn.disabled) resetSlide();

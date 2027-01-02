@@ -112,6 +112,10 @@ exports.handler = withLodgingOpen(async (event) => {
       return { statusCode: 404, headers, body: JSON.stringify({ error: 'No reservations found for this group' }) };
     }
 
+    // The same payment sent again (the first answer got lost): say yes, save nothing twice
+    const same = cleanText(transactionReference), again = () => ({ statusCode: 200, headers, body: JSON.stringify({ success: true, duplicate: true, message: 'Payment proof uploaded. Your tenting reservation is under review.' }) });
+    if (same && reservations.every(r => r.status === 'Active' && r.payment_status === 'Pending Review' && r.transaction_reference === same)) return again();
+
     // A record that is already approved, cancelled or being reviewed never changes from here.
     if (reservations.some(r => r.status !== 'Active' || !['Pending', 'Rejected', 'Resubmitted'].includes(r.payment_status))) {
       return { statusCode: 409, headers, body: JSON.stringify({ error: 'This reservation already has a payment screenshot. Please contact the PYC team if you need to change it.' }) };
@@ -149,7 +153,7 @@ exports.handler = withLodgingOpen(async (event) => {
     });
     const newStatus = isResubmission ? 'Resubmitted' : 'Pending Review';
 
-    const { error: updateErr } = await supabase
+    const { data: changed, error: updateErr } = await supabase
       .from('tent_reservations')
       .update({
         payment_proof_url: publicUrl,
@@ -159,12 +163,14 @@ exports.handler = withLodgingOpen(async (event) => {
         payment_account: cleanText(paymentAccount) || null,
         transaction_reference: cleanText(transactionReference) || null
       })
-      .eq('group_id', groupId).in('payment_status', ['Pending', 'Rejected', 'Resubmitted']);
+      .eq('group_id', groupId).in('payment_status', isResubmission ? ['Rejected', 'Resubmitted'] : ['Pending']).select('id');
 
     if (updateErr) {
       console.error('Tent reservation update error:', updateErr.message);
       return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to update reservations' }) };
     }
+
+    if (!changed || !changed.length) { await supabase.storage.from('payment-proofs').remove([storagePath]).catch(() => {}); return again(); }
 
     // Send pending-review email
     const firstRes = reservations[0];

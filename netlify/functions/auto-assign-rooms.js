@@ -1,5 +1,5 @@
 const { requireAdmin, guardedReads } = require('./admin-auth-helper');
-const { chunks } = require('./rows-helper');
+const { chunks, readAll } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 const HALLS = {
@@ -40,7 +40,7 @@ exports.handler = async (event) => {
   // is long) instead of one request per group. Throws when a read fails.
   const PERSON = 'id, first_name, last_name, gender, confirmation_number, group_id, phone';
   const peopleWhere = async (column, values) => {
-    const parts = await Promise.all(chunks(values, 100).map(part => supabase.from('registrations').select(PERSON).in(column, part).order('id')));
+    const parts = await Promise.all(chunks(values, column === 'group_id' ? 50 : 100).map(part => supabase.from('registrations').select(PERSON).in(column, part).order('id')));
     parts.forEach(p => { if (p.error) throw new Error('Could not read registrations: ' + p.error.message); });
     return parts.reduce((all, p) => all.concat(p.data || []), []);
   };
@@ -66,11 +66,8 @@ exports.handler = async (event) => {
           .select('*')
           .order('hall')
           .order('room_number'),
-        supabase
-          .from('accommodation_reservations')
-          .select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested')
-          .in('payment_status', ['Pending', 'Paid', 'Pending Review', 'Resubmitted'])
-          .in('accommodation_type', ['girls_dorm', 'boys_dorm']), // dorm-only
+        readAll(later => supabase.from('accommodation_reservations').select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested', later ? {} : { count: 'exact' })
+          .in('payment_status', ['Pending', 'Paid', 'Pending Review', 'Resubmitted']).in('accommodation_type', ['girls_dorm', 'boys_dorm']).order('id')).then(data => ({ data }), error => ({ error })), // dorm-only
         supabase
           .from('roommate_requests').select('*').eq('status', 'Active')
       ]));
@@ -526,11 +523,8 @@ exports.handler = async (event) => {
     // Overview's reserved count and the Room Map's placed count.
     // Roommate requests and locked rooms are needed further down; all three are asked for together.
     const { denied, data: reads } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
-      supabase
-        .from('accommodation_reservations')
-        .select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested, payment_status')
-        .in('payment_status', ['Pending', 'Paid', 'Pending Review', 'Resubmitted'])
-        .in('accommodation_type', ['girls_dorm', 'boys_dorm']), // dorm-only; camping handled by tent_reservations table
+      readAll(later => supabase.from('accommodation_reservations').select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested, payment_status', later ? {} : { count: 'exact' })
+        .in('payment_status', ['Pending', 'Paid', 'Pending Review', 'Resubmitted']).in('accommodation_type', ['girls_dorm', 'boys_dorm']).order('id')).then(data => ({ data }), error => ({ error })), // dorm-only; camping handled by tent_reservations table
       supabase
         .from('roommate_requests').select('*').eq('status', 'Active'),
       supabase

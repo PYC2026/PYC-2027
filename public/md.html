@@ -18,7 +18,11 @@
         init.headers = h;
       }
     } catch (e) { /* never block a request because of this helper */ }
-    return origFetch.call(this, input, init);
+    return origFetch.call(this, input, init).then(function (r) {
+      // Logins last a day. When one has run out, show the login form, not empty lists.
+      if (r.status === 401 && token && !/-login$/.test(url) && localStorage.getItem(TOKEN_KEY) === token) { localStorage.removeItem(TOKEN_KEY); location.reload(); }
+      return r;
+    });
   };
 })();
 </script>
@@ -1010,7 +1014,7 @@ select option { background: #2f2937; color: #f2f0f3; padding: 10px; }
         <div class="sub-tab-content" id="stab-reg-stats">
             <div class="content-box">
                 <h2>Registration Statistics</h2>
-                <button class="refresh-btn" onclick="loadRegStats()">Refresh</button>
+                <button class="refresh-btn" onclick="_cachedRegStats=null;loadRegStats()">Refresh</button>
                 <div id="regStatsContent"><div class="loading">Loading...</div></div>
             </div>
         </div>
@@ -1047,7 +1051,7 @@ select option { background: #2f2937; color: #f2f0f3; padding: 10px; }
         <div class="sub-tab-content active" id="stab-acc-overview">
             <div class="content-box">
                 <h2>Accommodation Overview</h2>
-                <button class="refresh-btn" onclick="loadAccOverview()">Refresh</button>
+                <button class="refresh-btn" onclick="_cachedAccStats=null;loadAccOverview()">Refresh</button>
                 <div id="accOverviewContent"><div class="loading">Loading...</div></div>
             </div>
         </div>
@@ -1379,6 +1383,7 @@ function showDashboard() {
     document.getElementById('loggedInAs').textContent = sessionUsername;
     wireUpTabs();
     createStars();
+    loadedTabs['dashboard'] = true;
     loadDashboard();
 }
 
@@ -1419,12 +1424,21 @@ function loadSheetLibrary() {
         document.head.appendChild(s);
     });
 }
+// A failed download must say so: an error used to look like "No pending payment proofs".
+async function readJson(r) {
+    var d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Please try again.');
+    return d;
+}
 function esc(s) {
     if (s === null || s === undefined) return '';
     var d = document.createElement('div');
     d.textContent = String(s);
-    return d.innerHTML;
+    return d.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+// A value inside onclick="...": quoted for JavaScript, then for HTML. No quotes around it.
+function jsArg(v) { return esc(JSON.stringify(String(v == null ? '' : v))); }
+
 function fmtDate(d) {
     if (!d) return '--';
     try {
@@ -1556,7 +1570,7 @@ async function loadDashboard() {
 
     // Fire both in parallel and update as each arrives (no awaiting sequentially)
     fetch('/.netlify/functions/admin-stats')
-        .then(function(r) { return r.json(); })
+        .then(readJson)
         .then(function(s) {
             _cachedRegStats = s;
             document.getElementById('ddRegStats').innerHTML =
@@ -1570,7 +1584,7 @@ async function loadDashboard() {
         });
 
     fetch('/.netlify/functions/accommodation-stats')
-        .then(function(r) { return r.json(); })
+        .then(readJson)
         .then(function(a) {
             _cachedAccStats = a;
             document.getElementById('ddAccStats').innerHTML =
@@ -1840,7 +1854,7 @@ function renderFullDetails(d) {
             if (res.checked_in) h += '<span class="status-badge status-paid">&#10003; Checked In</span>';
             h += '</div>';
             h += '<div style="font-size:0.78rem;color:rgba(242,240,243,0.7);">';
-            if (res.payment_method) h += res.payment_method + (res.payment_account ? ' (' + res.payment_account + ')' : '') + ' &middot; ';
+            if (res.payment_method) h += esc(res.payment_method) + (res.payment_account ? ' (' + esc(res.payment_account) + ')' : '') + ' &middot; ';
             if (res.transaction_reference) h += 'Ref: ' + esc(res.transaction_reference) + ' &middot; ';
             if (res.room_assignment) h += 'Room: ' + esc(res.room_assignment) + ' &middot; ';
             h += fmtDateTime(res.created_at);
@@ -1853,7 +1867,7 @@ function renderFullDetails(d) {
             // Remove from Dorm (Volunteer) — only for dorm reservations not already Volunteer/Cancelled.
             if ((res.accommodation_type === 'girls_dorm' || res.accommodation_type === 'boys_dorm') && res.payment_status !== 'Volunteer' && res.payment_status !== 'Cancelled') {
                 h += '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(155,89,182,0.25);">';
-                h += '<button onclick="markVolunteerMd(\'' + res.id + '\',\'' + esc((res.registrant_name || (r.first_name + ' ' + r.last_name) || '').replace(/'/g, "\\'")) + '\',\'' + esc(r.id) + '\')" style="padding:7px 14px;border:1px solid rgba(155,89,182,0.5);background:rgba(155,89,182,0.15);color:#ddb5ee;border-radius:6px;font-weight:600;font-size:0.82rem;cursor:pointer;">Remove from Dorm (Volunteer)</button>';
+                h += '<button onclick="markVolunteerMd(\'' + res.id + '\',' + jsArg(res.registrant_name || (r.first_name + ' ' + r.last_name)) + ',\'' + esc(r.id) + '\')" style="padding:7px 14px;border:1px solid rgba(155,89,182,0.5);background:rgba(155,89,182,0.15);color:#ddb5ee;border-radius:6px;font-weight:600;font-size:0.82rem;cursor:pointer;">Remove from Dorm (Volunteer)</button>';
                 h += '<span style="color:rgba(242,240,243,0.7);font-size:0.76rem;margin-left:8px;">Frees the dorm spot; they stay in separate volunteer accommodation.</span>';
                 h += '</div>';
             } else if (res.payment_status === 'Volunteer') {
@@ -2056,7 +2070,7 @@ async function loadRegProofs() {
     el.innerHTML = '<div class="loading">Loading payment proofs...</div>';
     try {
         var r = await fetch('/.netlify/functions/admin-list-all?view=proofs&tests=1');
-        var data = await r.json();
+        var data = await readJson(r);
         var arr = Array.isArray(data) ? data : [];
         var proofs = arr.filter(function(x) { return x.payment_status === 'Pending Review' && x.payment_proof_url; });
         _regProofsCache = proofs;
@@ -2103,7 +2117,7 @@ function regProofCards(proofs) {
         h += '<div class="info-line"><strong>Amount:</strong> ' + fmtMoney(p.total_amount) + '</div>';
         h += '<div class="info-line"><strong>Sent to:</strong> ' + esc(acct) + '</div>';
         if (p.transaction_reference) h += '<div class="info-line"><strong>Txn Ref:</strong> ' + esc(p.transaction_reference) + '</div>';
-        h += '<div class="info-line"><strong>Submitted:</strong> ' + fmtDateTime(p.payment_submitted_at || p.created_at) + '</div>';
+        h += '<div class="info-line"><strong>Submitted:</strong> ' + fmtDateTime(p.payment_proof_uploaded_at || p.created_at) + '</div>';
         if (p.payment_proof_url) h += '<img loading="lazy" decoding="async" src="' + esc(p.payment_proof_url) + '" class="proof-img" onclick="openImageModal(\'' + esc(p.payment_proof_url) + '\')">';
         h += '<div class="btn-row">';
         h += '<button class="btn btn-success btn-sm" onclick="approveReg(\'' + esc(p.id) + '\',true)">Approve</button>';
@@ -2124,6 +2138,9 @@ function filterRegProofs(q) {
     if (!filtered.length) { list.innerHTML = '<div class="empty-state">No match.</div>'; return; }
     list.innerHTML = regProofCards(filtered);
 }
+
+// The numbers on the Dashboard and Statistics tabs are read again the next time those tabs open.
+function countsChanged() { _cachedRegStats = null; loadedTabs['dashboard'] = false; loadedTabs['reg-stats'] = false; }
 
 async function approveReg(id, approve) {
     if (!await pycCustomConfirm(approve ? 'Approve this payment?' : 'Reject this payment?')) return;
@@ -2146,7 +2163,7 @@ async function approveReg(id, approve) {
             _regAllCache = []; // the full list shows the new status the next time it opens
             loadedTabs['reg-all'] = false;
             loadedTabs['reg-groups'] = false;
-            if (loadedTabs['dashboard']) loadDashboard();
+            countsChanged();
         } else {
             free();
             pycCustomAlert('Failed: ' + (d.error || d.message || 'unknown'));
@@ -2159,7 +2176,7 @@ async function loadRegResubs() {
     el.innerHTML = '<div class="loading">Loading...</div>';
     try {
         var r = await fetch('/.netlify/functions/get-resubmissions');
-        var d = await r.json();
+        var d = await readJson(r);
         var arr = d.resubmissions || [];
         updateBadge('regResubsBadge', arr.length);
         if (!arr.length) { el.innerHTML = '<div class="empty-state">No resubmissions pending.</div>'; return; }
@@ -2170,7 +2187,7 @@ async function loadRegResubs() {
             h += '<div class="info-line"><strong>Email:</strong> ' + esc(p.email) + '</div>';
             h += '<div class="info-line"><strong>Amount:</strong> ' + fmtMoney(p.total_amount) + '</div>';
             if (p.transaction_reference) h += '<div class="info-line"><strong>Txn Ref:</strong> ' + esc(p.transaction_reference) + '</div>';
-            h += '<div class="info-line"><strong>Resubmitted:</strong> ' + fmtDateTime(p.payment_submitted_at) + '</div>';
+            h += '<div class="info-line"><strong>Resubmitted:</strong> ' + fmtDateTime(p.payment_proof_uploaded_at) + '</div>';
             if (p.rejection_reason) h += '<div class="info-line"><strong>Prev reason:</strong> ' + esc(p.rejection_reason) + '</div>';
             if (p.payment_proof_url) h += '<img loading="lazy" decoding="async" src="' + esc(p.payment_proof_url) + '" class="proof-img" onclick="openImageModal(\'' + esc(p.payment_proof_url) + '\')">';
             h += '<div class="btn-row">';
@@ -2194,7 +2211,7 @@ async function approveResub(id, approve) {
             body: JSON.stringify({ registrationId: id, approve: approve, reason: reason })
         });
         var d = await r.json();
-        if (r.ok && d.success) loadRegResubs();
+        if (r.ok && d.success) { _regAllCache = []; loadedTabs['reg-all'] = false; loadedTabs['reg-groups'] = false; countsChanged(); loadRegResubs(); }
         else { free(); pycCustomAlert('Failed: ' + (d.error || d.message || 'unknown')); }
     } catch (e) { free(); pycCustomAlert('Error: ' + e.message); }
 }
@@ -2204,7 +2221,7 @@ async function loadRegAll() {
     el.innerHTML = '<div class="loading">Loading registrations...</div>';
     try {
         var r = await fetch('/.netlify/functions/admin-list-all?view=list');
-        var d = await r.json();
+        var d = await readJson(r);
         _regAllCache = Array.isArray(d) ? d : [];
         filterRegAll();
     } catch (e) { el.innerHTML = '<div class="alert alert-error">Failed: ' + esc(e.message) + '</div>'; }
@@ -2291,7 +2308,7 @@ async function loadRegGroups() {
     try {
         if (!_regAllCache.length) {
             var r = await fetch('/.netlify/functions/admin-list-all?view=list');
-            var got = await r.json();
+            var got = await readJson(r);
             _regAllCache = Array.isArray(got) ? got : [];
         }
         var groups = {};
@@ -2335,7 +2352,7 @@ async function loadRegStats() {
         } else {
             el.innerHTML = '<div class="loading">Loading stats...</div>';
             var r = await fetch('/.netlify/functions/admin-stats');
-            s = await r.json();
+            s = await readJson(r);
             _cachedRegStats = s;
         }
 
@@ -2430,7 +2447,7 @@ async function loadAccOverview() {
         } else {
             el.innerHTML = '<div class="loading">Loading...</div>';
             var r = await fetch('/.netlify/functions/accommodation-stats');
-            s = await r.json();
+            s = await readJson(r);
             _cachedAccStats = s;
         }
         var h = '<div class="stats-grid">';
@@ -2459,7 +2476,7 @@ async function loadAccProofs(type, filter) {
     el.innerHTML = '<div class="loading">Loading...</div>';
     try {
         var r = await fetch('/.netlify/functions/payment-proofs-combined?method=' + type + '&filter=' + (filter || 'pending'));
-        var d = await r.json();
+        var d = await readJson(r);
         var arr = d.proofs || [];
         if (type === 'gcash') updateBadge('accGcashBadge', arr.length);
         else updateBadge('accBankBadge', arr.length);
@@ -2467,7 +2484,7 @@ async function loadAccProofs(type, filter) {
         var h = '';
         arr.forEach(function(p) {
             var isTent = p.proof_type === 'tent';
-            var typeName = isTent ? 'Tent (Canopy ' + (p.canopy_number || '?') + ')' : (p.type_label || 'Dorm');
+            var typeName = isTent ? 'Tent (Canopy ' + ((p.tents || []).map(function(t) { return t.canopy_number || '?'; }).join(', ') || '?') + ')' : (p.type_label || 'Dorm');
             h += '<div class="proof-card" data-pay="' + esc(accPayIds(p)) + '">';
             h += '<h3>' + esc(p.registrant_name) + (isTent ? ' <span style="color:var(--secondary-gold);font-size:0.82rem;">(Tent)</span>' : '') + '</h3>';
             h += '<div class="info-line"><strong>Email:</strong> ' + esc(p.registrant_email) + '</div>';
@@ -2475,7 +2492,7 @@ async function loadAccProofs(type, filter) {
             h += '<div class="info-line"><strong>Amount:</strong> ' + fmtMoney(p.total_amount) + '</div>';
             if (p.payment_account) h += '<div class="info-line"><strong>Account:</strong> ' + esc(p.payment_account) + '</div>';
             if (p.transaction_reference) h += '<div class="info-line"><strong>Txn Ref:</strong> ' + esc(p.transaction_reference) + '</div>';
-            h += '<div class="info-line"><strong>Submitted:</strong> ' + fmtDateTime(p.created_at) + '</div>';
+            h += '<div class="info-line"><strong>Submitted:</strong> ' + fmtDateTime(p.payment_proof_uploaded_at) + '</div>';
             if (p.payment_proof_url) h += '<img loading="lazy" decoding="async" src="' + esc(p.payment_proof_url) + '" class="proof-img" onclick="openImageModal(\'' + esc(p.payment_proof_url) + '\')">';
             h += '<div class="btn-row">';
             if (isTent) {
@@ -2538,7 +2555,7 @@ async function loadAccResubs() {
     el.innerHTML = '<div class="loading">Loading...</div>';
     try {
         var r = await fetch('/.netlify/functions/payment-proofs-combined?method=any&status=resubmitted');
-        var d = await r.json();
+        var d = await readJson(r);
         var arr = d.proofs || [];
         updateBadge('accResubsBadge', arr.length);
         if (!arr.length) { el.innerHTML = '<div class="empty-state">No resubmissions.</div>'; return; }
@@ -2550,7 +2567,7 @@ async function loadAccResubs() {
             h += '<div class="info-line"><strong>Email:</strong> ' + esc(p.registrant_email) + '</div>';
             h += '<div class="info-line"><strong>Amount:</strong> ' + fmtMoney(p.total_amount) + '</div>';
             if (p.transaction_reference) h += '<div class="info-line"><strong>Txn Ref:</strong> ' + esc(p.transaction_reference) + '</div>';
-            h += '<div class="info-line"><strong>Resubmitted:</strong> ' + fmtDateTime(p.created_at) + '</div>';
+            h += '<div class="info-line"><strong>Resubmitted:</strong> ' + fmtDateTime(p.payment_proof_uploaded_at) + '</div>';
             if (p.payment_proof_url) h += '<img loading="lazy" decoding="async" src="' + esc(p.payment_proof_url) + '" class="proof-img" onclick="openImageModal(\'' + esc(p.payment_proof_url) + '\')">';
             h += '<div class="btn-row">';
             if (isTent) {
@@ -2573,7 +2590,7 @@ async function loadAccAll() {
     el.innerHTML = '<div class="loading">Loading...</div>';
     try {
         var r = await fetch('/.netlify/functions/accommodation-list?filter=all');
-        var d = await r.json();
+        var d = await readJson(r);
         _accAllCache = d.reservations || [];
         filterAccAll();
     } catch (e) { el.innerHTML = '<div class="alert alert-error">Failed: ' + esc(e.message) + '</div>'; }
@@ -2644,7 +2661,7 @@ async function loadAccTents() {
     el.innerHTML = '<div class="loading">Loading tents...</div>';
     try {
         var r = await fetch('/.netlify/functions/tent-list');
-        var d = await r.json();
+        var d = await readJson(r);
         _accTentsCache = (d.success && d.tents) ? d.tents : [];
         filterAccTents();
     } catch (e) { el.innerHTML = '<div class="alert alert-error">Failed: ' + esc(e.message) + '</div>'; }
@@ -2769,7 +2786,7 @@ function renderAccRoommates(arr) {
             var mPyc = esc(m.pycNumber || '');
             var mName = esc(m.name || '');
             h += '<span class="person-chip"><span>' + mName + '</span><span class="pc-pyc">' + mPyc + '</span>';
-            h += '<button title="Remove from group" onclick="removeRoommateMember(\'' + r.id + '\', \'' + mPyc + '\', \'' + mName.replace(/'/g, "\\'") + '\')" style="margin-left:4px;width:18px;height:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;background:rgba(231,76,60,0.15);color:#ffa89c;border:1px solid rgba(231,76,60,0.3);border-radius:50%;font-size:0.75rem;cursor:pointer;padding:0;">&times;</button>';
+            h += '<button title="Remove from group" onclick="removeRoommateMember(\'' + r.id + '\', ' + jsArg(m.pycNumber) + ', ' + jsArg(m.name) + ')" style="margin-left:4px;width:18px;height:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;background:rgba(231,76,60,0.15);color:#ffa89c;border:1px solid rgba(231,76,60,0.3);border-radius:50%;font-size:0.75rem;cursor:pointer;padding:0;">&times;</button>';
             h += '</span>';
         });
         h += '</div>';
@@ -3003,7 +3020,7 @@ async function toggleRoomLock(hallName, roomNumber, lock) {
         var parsed = await safeJson(r);
         var d = parsed.data || {};
         if (r.ok && !parsed.nonJson && d.success) {
-            loadAccRoomMap();
+            // The card already shows it; drawing the whole map again made it vanish and lose its place.
         } else {
             pycCustomAlert(parsed.nonJson ? 'Server error (unexpected response). Please try again.' : (d.error || 'Failed'));
             applyLockVisualToCard(hallName, roomNumber, !lock); // revert on failure
@@ -3090,7 +3107,7 @@ async function loadAccWaitlist() {
     el.innerHTML = '<div class="loading">Loading...</div>';
     try {
         var r = await fetch('/.netlify/functions/waitlist-list');
-        var d = await r.json();
+        var d = await readJson(r);
         if (!d.success) { el.innerHTML = '<div class="alert alert-error">Failed to load waitlist.</div>'; return; }
         var arr = d.waitlist || [];
         updateBadge('accWaitlistBadge', arr.filter(function(w) { return w.status === 'Waiting'; }).length);
@@ -3452,15 +3469,16 @@ async function loadAdminAddedReservations() {
     var el = document.getElementById('adminAddedList');
     el.innerHTML = '<div class="empty-state" style="padding:20px;">Loading...</div>';
     try {
+        var regsSoon = fetch('/.netlify/functions/admin-list-all?view=pyc'); regsSoon.catch(function() {}); // next to the other list, not after it
         var res = await fetch('/.netlify/functions/accommodation-list?filter=all');
-        var data = await res.json();
+        var data = await readJson(res);
         var arr = (data.reservations || []).filter(function(r) { return r.admin_added === true; });
         if (arr.length === 0) { el.innerHTML = '<div class="empty-state" style="padding:20px;">No admin-added reservations yet.</div>'; return; }
 
         // Fetch all registrations once so we can map registration_id -> PYC for display
         var pycMap = {};
         try {
-            var regsRes = await fetch('/.netlify/functions/admin-list-all?view=pyc');
+            var regsRes = await regsSoon;
             var regsData = await regsRes.json();
             var allRegs = Array.isArray(regsData) ? regsData : (regsData.registrations || []);
             allRegs.forEach(function(reg) {
@@ -3480,7 +3498,7 @@ async function loadAdminAddedReservations() {
             h += '<td style="padding:9px;">' + esc(typeNames[r.accommodation_type] || r.accommodation_type) + '</td>';
             h += '<td style="padding:9px;text-align:center;">' + (r.spots_requested || 1) + '</td>';
             h += '<td style="padding:9px;font-size:0.78rem;color:rgba(242,240,243,0.7);">' + new Date(r.created_at).toLocaleDateString() + '</td>';
-            h += '<td style="padding:9px;text-align:center;"><button onclick="cancelAdminAddedReservation(\'' + esc(r.id) + '\',\'' + esc((r.registrant_name || '').replace(/'/g, "\\'")) + '\')" title="Cancel this reservation" style="background:rgba(231,76,60,0.15);color:#ffa89c;border:1px solid rgba(231,76,60,0.3);border-radius:5px;padding:5px 9px;cursor:pointer;font-size:0.78rem;font-weight:700;">Cancel</button></td>';
+            h += '<td style="padding:9px;text-align:center;"><button onclick="cancelAdminAddedReservation(\'' + esc(r.id) + '\',' + jsArg(r.registrant_name) + ')" title="Cancel this reservation" style="background:rgba(231,76,60,0.15);color:#ffa89c;border:1px solid rgba(231,76,60,0.3);border-radius:5px;padding:5px 9px;cursor:pointer;font-size:0.78rem;font-weight:700;">Cancel</button></td>';
             h += '</tr>';
         });
         h += '</tbody></table></div>';
@@ -3590,7 +3608,6 @@ function openReservationEditor(regId, fullName, currentGender, currentMealPlan) 
         saveBtn.textContent = 'Saving...';
         msgEl.innerHTML = '<span style="color:rgba(242,240,243,0.76);">Saving' + (willChangeGender ? ' (checking conflicts)' : '') + '...</span>';
         try {
-            _editList = null; // the next search reads everyone again
             var res = await fetch('/.netlify/functions/admin-update-registration', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -3630,18 +3647,22 @@ function openReservationEditor(regId, fullName, currentGender, currentMealPlan) 
                 (!willChangeGender || data.genderUpdated) &&
                 (!willChangeMeal || data.mealPlanUpdated);
 
+            // The saved fields go into the lists already on this page; nobody has to be downloaded again.
+            [_regAllCache, _editRows, _editList ? _editList.rows : []].forEach(function(list) {
+                list.forEach(function(x) { if (x.id === regId) { if (data.genderUpdated) x.gender = newGender; if (data.mealPlanUpdated) x.meal_plan = newMealPlan; } });
+            });
+            if (_regAllCache.length && document.querySelector('#regAllContent table')) filterRegAll();
+
             if (allRequestedSucceeded) {
                 saveBtn.textContent = 'Saved';
                 setTimeout(function() {
                     overlay.remove();
-                    if (typeof loadRegAll === 'function' && _regAllCache && _regAllCache.length) loadRegAll();
                     var fr = document.getElementById('fixGenderResults');
                     if (typeof runFixGenderSearch === 'function' && fr && fr.innerHTML) runFixGenderSearch();
                 }, 1500);
             } else {
                 saveBtn.disabled = false;
                 saveBtn.textContent = 'Save';
-                if (typeof loadRegAll === 'function' && _regAllCache && _regAllCache.length) loadRegAll();
             }
         } catch (e) {
             msgEl.innerHTML = '<span style="color:#ffa89c;">Error: ' + esc(e.message) + '</span>';
@@ -3728,6 +3749,7 @@ var ER_TYPE_INFO = {
 var erCurrentType = null;
 var erPreviewData = null;
 var erLastFailedIds = [];
+var erResume = null; // where a stopped run goes on; only for this visit to the page
 
 function erSelectType(type, evt) {
     erCurrentType = type;
@@ -3874,9 +3896,12 @@ async function erRunSend() {
     var totalSent = 0;
     var totalFailed = 0;
     var allFailed = [];
-    var offset = 0;
-    var chunkSize = 50;
-    var safety = 100; // max 100 chunks = 5000 emails
+    // A run that was stopped goes on where it was, so nobody before that point is mailed again.
+    var key = erCurrentType + '|' + windowStart;
+    var offset = erResume && erResume.key === key ? erResume.offset : 0;
+    var stopped = '';
+    var chunkSize = 25; // one round of emails per call, inside Netlify's time limit
+    var safety = 400; // max 400 parts = 10,000 emails
 
     resultsEl.innerHTML = '<p style="color:rgba(242,240,243,0.82);padding:14px;background:rgba(255,255,255,0.03);border-radius:8px;">Starting send for ' + total + ' email(s)...</p>';
 
@@ -3896,11 +3921,11 @@ async function erRunSend() {
             });
             var data = null;
             try { data = await res.json(); } catch (parseErr) {
-                erShowAlert('Server returned non-JSON response at offset ' + offset + ' (HTTP ' + res.status + ')', 'error');
+                stopped = 'the server took too long (HTTP ' + res.status + ')';
                 break;
             }
             if (!res.ok || !data || data.success === false) {
-                erShowAlert('Server error at offset ' + offset + ': ' + esc((data && data.error) || ('HTTP ' + res.status)), 'error');
+                stopped = (data && data.error) || ('HTTP ' + res.status);
                 break;
             }
             totalSent += data.sentCount || 0;
@@ -3910,10 +3935,12 @@ async function erRunSend() {
             offset += processed;
             if (!data.hasMore || processed === 0) break;
         } catch (e) {
-            erShowAlert('Network error at offset ' + offset + ': ' + esc(e.message), 'error');
+            stopped = e.message;
             break;
         }
     }
+
+    erResume = stopped ? { key: key, offset: offset } : null;
 
     // Stash failed IDs globally so the Retry Failed button can use them
     erLastFailedIds = allFailed.map(function(f) { return f.id; }).filter(function(x) { return !!x; });
@@ -3937,6 +3964,7 @@ async function erRunSend() {
     sendBtn.disabled = false;
     sendBtn.textContent = 'Send Emails';
     previewBtn.disabled = false;
+    if (stopped) { erShowAlert('STOPPED at ' + offset + ' of ' + total + ': ' + esc(stopped) + '. The rest was NOT sent. Press Send Emails again to go on from there (up to ' + chunkSize + ' people may get it twice).', 'error'); return; }
     erShowAlert('Done. Sent ' + totalSent + (totalFailed > 0 ? ', failed ' + totalFailed : '') + '. Re-preview to refresh the list before sending again.', totalFailed > 0 ? 'error' : 'success');
 }
 
@@ -3964,37 +3992,27 @@ async function erRetryFailed() {
     var totalFailed = 0;
     var allFailed = [];
 
-    try {
-        var res = await fetch('/.netlify/functions/resend-emails', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                emailType: erCurrentType,
-                dryRun: false,
-                ids: idsToRetry
-            })
-        });
-        var data = null;
-        try { data = await res.json(); } catch (parseErr) {
-            erShowAlert('Server returned non-JSON response (HTTP ' + res.status + ')', 'error');
+    // 25 at a time, so each call stays inside the time limit.
+    while (idsToRetry.length) {
+        try {
+            var res = await fetch('/.netlify/functions/resend-emails', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ emailType: erCurrentType, dryRun: false, ids: idsToRetry.slice(0, 25) })
+            });
+            var data = await readJson(res);
+            totalSent += data.sentCount || 0;
+            totalFailed += data.failedCount || 0;
+            allFailed = allFailed.concat(data.failed || []);
+            idsToRetry = idsToRetry.slice(25);
+        } catch (e) {
+            erLastFailedIds = allFailed.map(function(f) { return f.id; }).concat(idsToRetry);
+            erShowAlert('STOPPED after ' + totalSent + ' sent: ' + esc(e.message) + '. Press Retry Failed again for the other ' + erLastFailedIds.length + '.', 'error');
+            resultsEl.innerHTML = '<button onclick="erRetryFailed()" class="btn btn-gold btn-sm">Retry Failed (' + erLastFailedIds.length + ')</button>';
             sendBtn.disabled = false;
             previewBtn.disabled = false;
             return;
         }
-        if (!res.ok || !data || data.success === false) {
-            erShowAlert('Server error: ' + esc((data && data.error) || ('HTTP ' + res.status)), 'error');
-            sendBtn.disabled = false;
-            previewBtn.disabled = false;
-            return;
-        }
-        totalSent = data.sentCount || 0;
-        totalFailed = data.failedCount || 0;
-        allFailed = data.failed || [];
-    } catch (e) {
-        erShowAlert('Network error: ' + esc(e.message), 'error');
-        sendBtn.disabled = false;
-        previewBtn.disabled = false;
-        return;
     }
 
     // Update the failed-IDs list with whatever still failed (so admin can retry again if needed)
@@ -4372,6 +4390,14 @@ function _pycLog(msg, kind) {
     el.innerHTML = '<div style="color:' + color + ';font-size:0.82rem;padding:8px 12px;background:rgba(0,0,0,0.3);border-radius:6px;margin-bottom:8px;"><strong>[' + time + ']</strong> ' + msg + '</div>' + (el.innerHTML || '');
 }
 
+// Takes a fixed person off the list on screen. Downloading everyone again after each one took 0.6 MB a time.
+function rowDone(btn) {
+    var tr = btn && btn.closest('tr'); if (!tr) return;
+    var count = tr.closest('.table-wrapper').previousElementSibling, left = tr.parentElement.children.length - 1;
+    tr.remove();
+    if (count) count.textContent = count.textContent.replace(/^\d+/, left);
+}
+
 async function findMissingPycs() {
     var resultsEl = document.getElementById('fixGenderResults');
     resultsEl.innerHTML =
@@ -4556,7 +4582,7 @@ async function doAssignPyc(regId, fullName, btnEl) {
             msg += '\n\nEmail failed: ' + data.emailError + '\n\nYou can retry the email from the Email Recovery tab (Manual Send to Specific Recipients).';
         }
         await pycCustomAlert(msg);
-        findMissingPycs();
+        rowDone(btnEl);
     } catch (e) {
         _pycLog('Network error: ' + e.message, 'error');
         await pycCustomAlert('Error: ' + e.message);
@@ -4763,8 +4789,7 @@ async function doAssignGender(regId, fullName, newGender, maleBtn, femBtn, force
         }
         _genderLog('Success! ' + fullName + ' is now ' + newGender, 'success');
         await pycCustomAlert('Set ' + fullName + ' to ' + newGender + '.');
-        // Refresh the list (the now-fixed person drops out)
-        findMissingGenders();
+        rowDone(maleBtn); // the now-fixed person drops out
     } catch (e) {
         _genderLog('Network error: ' + e.message, 'error');
         await pycCustomAlert('Error: ' + e.message);

@@ -134,6 +134,12 @@ Load big libraries only when used (`loadSheetLibrary()` for Excel).
   only after it. Never start a write, an upload or an email before the login check (`admin-auth-helper.js`).
 - **Save in one statement** (one insert or upsert with all rows), so nothing is half saved. Changes to a room or
   roommate group are made only if it still holds what was read, so two people can't erase each other's change.
+- A login that just passed is remembered for a minute (`validateAdminSession`), so the next press is one trip. Login
+  tokens are sealed with the site's settings: changing a staff password signs that login out everywhere.
+- On an `update(...)` that ends in `.select(...)`, use plain filters (`.neq`, `.not`, `.in`), never `.or(...)`: the database
+  can refuse it. Approving, rejecting and check-in only change rows that still need it, so a second press changes and mails nothing.
+- Reminders: a batch is marked as started before any email goes out (`reminder_sent_at` = Jan 1, 2000 until it is confirmed).
+- Names go into pages through `esc()`, and into `onclick` through `jsArg()` or a `data-` attribute.
 - Email calls stop waiting after 8 seconds. Pages sign out only on a 401; a 503 means "try again".
 - PYC numbers: when many people sign up in the same second a few numbers can stay unused. That is on purpose.
 - On staff pages only the newest search may show its answer (`_searchNo` / `_searchTurn`), and buttons are disabled
@@ -440,7 +446,7 @@ tab "Room Assignments". Structure:
 - Row 1: merged title "ROOM ASSIGNMENTS"
 - Row 2 headers: `A:Dormitory`, `B:Room #`, `C:Counting#`, `D:Name`, `E:PYC Number`,
   `F:Room Contact`, `G:Locked`, `H:WALK IN REG`, `I:Volunteers`, `J:Arrival Date`, `K:Note`
-- Data e.g. `Onyx | 118 | 1 | Jiro Alpajando | PYC-0187 | 099944818658 | No`
+- Data e.g. `Onyx | 101 | 1 | Juan Example | PYC-0000 | 09000000000 | No`
 - Halls: Onyx, Emerald, Pearl, Amethyst
 
 **Flow:** ar.html "Import Assignments" tab → developer exports the sheet as .xlsx/.csv →

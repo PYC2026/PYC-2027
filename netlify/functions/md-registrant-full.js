@@ -29,7 +29,7 @@ exports.handler = async (event) => {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     const registrationId = (parsed.registrationId || '').trim();
-    const query = (parsed.query || '').trim();
+    const query = String(parsed.query || '').replace(/[,()"\\]/g, ' ').trim().slice(0, 200); // these have a meaning in the filters below
 
     // Mode 1: Full details for one registrant
     if (registrationId) {
@@ -49,7 +49,7 @@ exports.handler = async (event) => {
 };
 
 async function searchRegistrants(supabase, headers, query) {
-  const q = query.trim();
+  const q = query.replace(/[,()"\\]/g, ' ').trim(); // these have a meaning in the filters below
   const isEmail = q.includes('@');
   const isPyc = /^pyc/i.test(q);
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q);

@@ -667,7 +667,7 @@
                     
                     showCheckinScreen();
                 } else {
-                    showAlert('loginAlert', result.message || 'Invalid credentials', 'error');
+                    showAlert('loginAlert', result.message || result.error || 'Invalid credentials', 'error');
                 }
             } catch (error) {
                 console.error('Login error:', error);
@@ -685,6 +685,7 @@
         }
 
         function logout() {
+            if (sessionToken) try { fetch('/.netlify/functions/admin-logout', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionToken: sessionToken }) }).catch(function () {}); } catch (e) {}
             sessionToken = null;
             currentUsername = null;
             localStorage.removeItem('checkinSessionToken');
@@ -1052,7 +1053,7 @@
                 if (response.ok) {
                     showCheckedIn([registrantId], true);
                     updateCheckinCounter();
-                    showAlert('searchAlert', 'Successfully checked in!', 'success');
+                    showAlert('searchAlert', result.already ? 'Already checked in at ' + new Date(result.record.checked_in_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.' : 'Successfully checked in!', 'success');
                 } else {
                     putBack();
                     showAlert('searchAlert', result.error || 'Check-in failed', 'error');
@@ -1101,6 +1102,7 @@
         }
 
         function refreshCurrentSearch() {
+            updateCheckinCounter();
             const activeTab = document.querySelector('.search-tab.active').dataset.tab;
             
             if (activeTab === 'name') {

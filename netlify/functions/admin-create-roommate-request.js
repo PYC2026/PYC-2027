@@ -1,5 +1,5 @@
 const { guardedReads, noLogin } = require('./admin-auth-helper');
-const { readAll } = require('./rows-helper');
+const { bookedRows, bookedTest } = require('./roommate-requests');
 const { createClient } = require('@supabase/supabase-js');
 
 // Admin tool: manually create a new roommate request on behalf of delegates.
@@ -64,8 +64,8 @@ exports.handler = async (event) => {
     // ... with the reservations that have a screenshot and the active groups, next to the login check
     const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
       supabase.from('registrations').select('id, first_name, last_name, email, gender, confirmation_number, payment_status').in('confirmation_number', allPycs),
-      readAll(() => supabase.from('accommodation_reservations').select('registration_id, registrant_email', { count: 'exact' }).in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']).order('id')).then(rows => ({ data: rows })),
-      supabase.from('roommate_requests').select('id, requester_name, requester_pyc, requester_registration_id, requested_members').eq('status', 'Active')
+      bookedRows(supabase).then(data => ({ data })),
+      supabase.from('roommate_requests').select('id, requester_name, requester_pyc, requester_email, requester_registration_id, requested_members').eq('status', 'Active')
     ]));
     if (denied) return denied;
     const [{ data: regs, error: regErr }, { data: validReservations, error: resErr }, { data: allRequestsRaw, error: reqErr }] = data;
@@ -155,12 +155,12 @@ exports.handler = async (event) => {
 
     // 5. Pre-fetch: find which registration_ids have valid (proof-uploaded) reservations.
     // This is used to filter out STALE roommate requests from requesters who abandoned/lost their reservation.
-    const validRegIds = new Set((validReservations || []).map(function(r) { return r.registration_id; }).filter(Boolean));
+    const isBooked = bookedTest(validReservations || []);
 
     // 6. Check that no one in the group (requester or members) is already in an active roommate request.
     // Load all active requests, then filter to only ones backed by valid reservations.
     const activeRequests = (allRequestsRaw || []).filter(function(r) {
-      return validRegIds.has(r.requester_registration_id);
+      return isBooked(r);
     });
 
     // Check requester isn't already in any active group

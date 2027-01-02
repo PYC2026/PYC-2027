@@ -770,8 +770,9 @@
 
         var serverNow = null; // the server's clock; falls back to device clock
         function isEarlyBird() { return (serverNow !== null ? serverNow : Date.now()) <= EARLY_BIRD_DEADLINE; }
+        var pricesReady = false;
         function activePrices() { return isEarlyBird() ? PRICE_TIERS.early : PRICE_TIERS.regular; }
-        function money(n) { return '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        function money(n) { return '₱' + (n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
         var formData = {};   // all answers, held in the browser only
         var proofData = null; // { dataUrl, bytes } after compression
@@ -875,7 +876,9 @@
             });
         }
 
+        var MAX_PEOPLE = 20; // same limit as the server
         function addMember() {
+            if (memberBlocks().length + 1 >= MAX_PEOPLE) { showModal('Group is full', 'One sign-up can hold up to 20 people. Please send this one first, then start another for the rest.'); return; }
             memberSeq++;
             var node = document.getElementById('memberTpl').content.firstElementChild.cloneNode(true);
             // Reuse the primary form's option lists so values always match.
@@ -1098,6 +1101,7 @@
             document.getElementById('gcashQr').src = g.qr;
 
             var box = document.getElementById('bankOptions');
+            box.innerHTML = '';
             Object.keys(BANK_ACCOUNTS).forEach(function(code) {
                 var b = BANK_ACCOUNTS[code];
                 var label = document.createElement('label');
@@ -1198,10 +1202,12 @@
                 img.src = url;
             });
         }
+        var proofTurn = 0;
         function kb(n) { return n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
 
         document.getElementById('proofFile').addEventListener('change', function() {
             var file = this.files && this.files[0];
+            var turn = ++proofTurn; // only the newest choice counts
             proofData = null;
             showErr('proofFile', false);
             document.getElementById('proofPreview').classList.add('hidden');
@@ -1215,6 +1221,7 @@
             info.textContent = 'Preparing image…';
             document.getElementById('proofPreview').classList.remove('hidden');
             compressImage(file).then(function(result) {
+                if (turn !== proofTurn) return;
                 if (result.bytes > MAX_UPLOAD_BYTES) throw new Error('That image is still too large (' + kb(result.bytes) + '). Please choose a screenshot instead of a photo.');
                 proofData = result;
                 document.getElementById('proofImg').src = result.dataUrl;
@@ -1222,6 +1229,7 @@
                     ? 'Ready · ' + kb(result.bytes) + ' (reduced from ' + kb(file.size) + '). Check the reference number is readable.'
                     : 'Ready · ' + kb(result.bytes);
             }).catch(function(err) {
+                if (turn !== proofTurn) return;
                 document.getElementById('proofPreview').classList.add('hidden');
                 document.getElementById('err-proofFile').textContent = err.message;
                 showErr('proofFile', true);
@@ -1328,10 +1336,56 @@
             });
             document.getElementById('totalBar').classList.toggle('show', n === 1);
             window.scrollTo({ top: 0, behavior: 'smooth' });
+            currentStep = n;
+            if (n === 4) { try { sessionStorage.removeItem('pycDraft'); } catch (e) {} } else saveDraft();
         }
+
+        // ---- Answers survive a reload (phones close this tab while people pay in the GCash app).
+        // Kept in this tab only, never the screenshot, and removed once the sign-up is saved.
+        var currentStep = 1, restoring = false;
+        var DRAFT_SKIP = ['website', 'proofFile', 'statusEmail', 'statusPyc'];
+        function draftFields() {
+            return Array.prototype.filter.call(document.querySelectorAll('.card input, .card select'), function(e) {
+                return DRAFT_SKIP.indexOf(e.id) === -1 && !e.closest('#memberList');
+            });
+        }
+        function draftKey(e) { return e.type === 'radio' ? e.name + '=' + e.value : e.id; }
+        function saveDraft() {
+            if (restoring || !pricesReady || currentStep === 4) return;
+            var f = {};
+            draftFields().forEach(function(e) { f[draftKey(e)] = /radio|checkbox/.test(e.type) ? e.checked : e.value; });
+            try { sessionStorage.setItem('pycDraft', JSON.stringify({ fields: f, members: memberBlocks().map(readMember), step: currentStep })); } catch (e) {}
+        }
+        function restoreDraft() {
+            var d = null;
+            try { d = JSON.parse(sessionStorage.getItem('pycDraft')); } catch (e) {}
+            if (!d || !d.fields || memberBlocks().length) return;
+            restoring = true;
+            draftFields().forEach(function(e) {
+                var v = d.fields[draftKey(e)];
+                if (v === undefined) return;
+                if (/radio|checkbox/.test(e.type)) { if (!v && !e.checked) return; e.checked = v; if (!v) return; } else if (v) e.value = v; else return;
+                e.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            (d.members || []).slice(0, MAX_PEOPLE - 1).forEach(function(m) {
+                addMember();
+                var b = memberBlocks().pop();
+                MEMBER_FIELDS.forEach(function(k) {
+                    if (k === 'gender') { var g = b.querySelector('input[value="' + m.gender + '"]'); if (g) g.checked = true; }
+                    else b.querySelector('[data-field="' + k + '"]').value = m[k] || '';
+                });
+                b.classList.add('collapsed');
+            });
+            renumberMembers(); recalcTotal(); updateMinorWaiver();
+            restoring = false;
+            if (d.step > 1) { goToStep2(); if (d.step === 3 && currentStep === 2) goToStep3(); }
+        }
+        document.addEventListener('change', saveDraft);
+        document.addEventListener('visibilitychange', saveDraft);
         function goToStep(n) { clearAllErrors(); setStep(n); }
 
         function goToStep2() {
+            if (!pricesReady) { showTopError('The prices have not loaded yet. Trying again now…'); startForm(); return; }
             if (!validateStep1()) return;
             captureStep1();
             updatePaymentSummary();
@@ -1374,11 +1428,14 @@
                     PRICE_TIERS = { early: c.prices.early_bird, regular: c.prices.regular };
                     GCASH_ACCOUNTS = c.gcash; BANK_ACCOUNTS = c.bank;
                     serverNow = c.now;
+                    pricesReady = true;
+                    clearAllErrors();
                     if (c.testing) { testerToken = saved; showTestingBar(); }
                     renderPaymentAccounts();
                     recalcTotal();
                     document.getElementById('totalBar').classList.add('show');
                     if (window.PYC_HOLD) window.PYC_HOLD.release();
+                    restoreDraft();
                 })
                 .catch(function() { showTopError('We could not load the prices. Please check your connection and refresh the page.'); });
         }

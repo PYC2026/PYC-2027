@@ -30,7 +30,7 @@ exports.handler = async (event, context) => {
         .update({ checked_in: true, checked_in_at: new Date().toISOString() })
         .in('id', ids)
         .in('payment_status', ['Paid', 'Pending Review'])
-        .or('checked_in.is.null,checked_in.eq.false')
+        .not('checked_in', 'is', true)
         .select('id');
       if (groupError) throw new Error('Check-in failed: ' + groupError.message);
       return { statusCode: 200, body: JSON.stringify({ success: true, checkedIn: (done || []).map(r => r.id) }) };
@@ -41,15 +41,22 @@ exports.handler = async (event, context) => {
     }
 
     // Check in individual
-    const { data: record, error: updateError } = await supabase
+    let change = supabase
       .from('registrations')
       .update({
         checked_in: isCheckin,
         checked_in_at: isCheckin ? new Date().toISOString() : null
       })
-      .eq('id', registrantId)
-      .select('id, first_name, last_name, confirmation_number, payment_status, checked_in, checked_in_at, registration_type, group_id, tshirt_size, meal_plan, age')
-      .single();
+      .eq('id', registrantId);
+    // Only someone who isn't in yet, so the first check-in time is kept when two desks press it.
+    if (isCheckin) change = change.not('checked_in', 'is', true);
+    const FIELDS = 'id, first_name, last_name, confirmation_number, payment_status, checked_in, checked_in_at, registration_type, group_id, tshirt_size, meal_plan, age';
+    let { data: record, error: updateError } = await change.select(FIELDS).maybeSingle();
+    let already = false;
+    if (!updateError && !record) {
+      ({ data: record, error: updateError } = await supabase.from('registrations').select(FIELDS).eq('id', registrantId).single());
+      already = isCheckin;
+    }
 
     if (updateError) {
       console.error('Check-in error:', updateError && updateError.message);
@@ -60,7 +67,8 @@ exports.handler = async (event, context) => {
       statusCode: 200,
       body: JSON.stringify({
         success: true,
-        message: isCheckin ? 'Checked in successfully!' : 'Check-in undone',
+        already,
+        message: already ? 'Already checked in' : isCheckin ? 'Checked in successfully!' : 'Check-in undone',
         record: forRole(event, [record])[0]
       })
     };

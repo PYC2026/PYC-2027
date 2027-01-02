@@ -1057,6 +1057,9 @@
 
         var checkoutInProgress = false;
 
+        // Back from the payment page (phones keep this page as it was): checkout works again.
+        window.addEventListener('pageshow', function(e) { if (e.persisted) checkoutInProgress = false; });
+
         async function checkout() {
             if (checkoutInProgress) return;
             if (Object.keys(cart).length === 0) { showAlert('Please add at least one accommodation to your cart.', 'error'); return; }
@@ -1098,9 +1101,9 @@
                 if (m.gender && byGender[m.gender]) byGender[m.gender].push(m);
             });
 
-            for (var gender in byGender) {
+            await Promise.all(Object.keys(byGender).map(async function(gender) {
                 var members = byGender[gender];
-                if (members.length < 2) continue;
+                if (members.length < 2) return;
 
                 // Chunk into groups of 4 (1 requester + up to 3 requested)
                 // e.g. 6 members → chunk [0,1,2,3] and [4,5]
@@ -1145,7 +1148,7 @@
                     });
                 } catch(e) { console.error('Auto roommate request error:', e); }
                 } // end chunks loop
-            } // end gender loop
+            })); // both genders at the same time
         }
 
         loadAccommodations();
@@ -1308,7 +1311,7 @@
                     } else { track.classList.add('resetting'); handle.style.left = '4px'; fill.style.width = '0px'; label.style.opacity = '0.5'; currentX = 0; }
                 }
                 handle.addEventListener('mousedown', onStart); handle.addEventListener('touchstart', onStart, { passive: true });
-                window.addEventListener('mousemove', onMove); window.addEventListener('touchmove', onMove, { passive: false });
+                window.addEventListener('mousemove', onMove); handle.addEventListener('touchmove', onMove, { passive: false });
                 window.addEventListener('mouseup', onEnd); window.addEventListener('touchend', onEnd);
             });
         })();

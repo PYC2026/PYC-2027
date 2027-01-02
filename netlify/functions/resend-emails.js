@@ -277,8 +277,8 @@ exports.handler = async (event) => {
         (members || []).forEach(m => { (groupAges[m.group_id] = groupAges[m.group_id] || []).push(m); });
       }));
     }
-    // Fifteen at a time, so a batch finishes well within Netlify's time limit.
-    await inBatches(candidates, 15, async c => {
+    // 25 at a time: a part of 25 goes out in one round, inside Netlify's time limit even when Brevo is slow.
+    await inBatches(candidates, 25, async c => {
       try {
         if (emailType === 'conference_confirmation') {
           await sendConfirmationEmail(c, 'GCash');

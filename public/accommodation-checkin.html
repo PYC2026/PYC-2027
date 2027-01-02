@@ -18,7 +18,11 @@
         init.headers = h;
       }
     } catch (e) { /* never block a request because of this helper */ }
-    return origFetch.call(this, input, init);
+    return origFetch.call(this, input, init).then(function (r) {
+      // Logins last a day. When one has run out, show the login form, not empty lists.
+      if (r.status === 401 && token && !/-login$/.test(url) && localStorage.getItem(TOKEN_KEY) === token) { localStorage.removeItem(TOKEN_KEY); location.reload(); }
+      return r;
+    });
   };
 })();
 </script>
@@ -218,7 +222,7 @@
         // Stars
         (function(){const c=document.getElementById('stars');const z=['top','bottom','left','right'];for(let i=0;i<50;i++){const s=document.createElement('div');s.className='star';const zone=z[Math.floor(Math.random()*4)];let l,t;if(zone==='top'){l=Math.random()*100;t=Math.random()*20;}else if(zone==='bottom'){l=Math.random()*100;t=80+Math.random()*20;}else if(zone==='left'){l=Math.random()*15;t=20+Math.random()*60;}else{l=85+Math.random()*15;t=20+Math.random()*60;}const sz=Math.random()*3+2;s.style.cssText=`width:${sz}px;height:${sz}px;left:${l}%;top:${t}%;animation-delay:${Math.random()*3}s;animation-duration:${Math.random()*2+2}s;`;c.appendChild(s);}})();
 
-        function esc(s) { if(!s) return ''; const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+        function esc(s) { if(!s) return ''; const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
         let sessionToken = null;
         let currentSearchType = 'name';
@@ -293,6 +297,7 @@
         }
 
         function logout() {
+            if (sessionToken) try { fetch('/.netlify/functions/admin-logout', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionToken: sessionToken }) }).catch(function () {}); } catch (e) {}
             sessionToken = null;
             localStorage.removeItem('accommCheckinToken');
             localStorage.removeItem('accommCheckinUser');

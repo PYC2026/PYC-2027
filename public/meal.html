@@ -107,7 +107,7 @@
 <script>
   var TOKEN_KEY = 'mealSessionToken';
   var SLOT_KEY = 'mealSlotChoice';
-  var busy = false, waiting = [];
+  var busy = false, waiting = [], current = '', unsure = {};
 
   function $(id) { return document.getElementById(id); }
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
@@ -134,7 +134,7 @@
         body: JSON.stringify({ username: $('username').value.trim(), password: $('password').value })
       });
       var d = await res.json();
-      if (!res.ok || !d.success) { $('loginMsg').textContent = d.error || 'Wrong username or password.'; return; }
+      if (!res.ok || !d.success) { $('loginMsg').textContent = d.message || d.error || 'Wrong username or password.'; return; }
       localStorage.setItem(TOKEN_KEY, d.sessionToken);
       localStorage.setItem('mealUsername', $('username').value.trim());
       $('password').value = '';
@@ -187,17 +187,20 @@
   }
 
   async function check(code) {
-    if (busy) { if (waiting.indexOf(code) === -1) waiting.push(code); return; } // a tag scanned during a check is checked right after it
-    busy = true; $('mainMsg').textContent = '';
+    if (busy) { if (code !== current && waiting.indexOf(code) === -1) waiting.push(code); return; } // a tag scanned during a check is checked right after it
+    busy = true; current = code; var sentAt = Date.now(); $('mainMsg').textContent = '';
     try {
       var d = await api('meal-redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, mealSlot: $('mealSlot').value }) });
+      // The last try for this tag got no answer but was saved: that was this same plate.
+      if (!d.allowed && d.secondsAgo != null && unsure[code] && d.secondsAgo <= (Date.now() - unsure[code]) / 1000 + 2) d = { allowed: true, code: d.code, person: d.person };
+      delete unsure[code];
       showResult(d);
       if (PYCScanner.isOpen()) {
         var p = d.person || {};
         PYCScanner.message((d.allowed ? '✅ SERVE · ' + planLabel(p.mealPlan) : '⛔ STOP · ' + (d.reason || '')) + '\n' + (p.name || d.code), d.allowed ? '#2ecc71' : '#ff6b5b', true);
       }
       if (d.allowed) refreshCountsSoon();
-    } catch (e) { if (e.message === 'unauthorized') { PYCScanner.close(); return; } var say = code + ' was NOT checked. ' + (/^(TimeoutError|AbortError|TypeError)$/.test(e.name) ? 'No answer from the server.' : e.message); $('mainMsg').textContent = say; PYCScanner.message('⚠️ ' + say + '\nScan it again.', '#f1c40f', true); }
+    } catch (e) { if (e.message === 'unauthorized') { waiting = []; PYCScanner.close(); return; } if (!unsure[code]) unsure[code] = sentAt; PYCScanner.again(code); var say = code + ' was NOT checked. ' + (/^(TimeoutError|AbortError|TypeError)$/.test(e.name) ? 'No answer from the server.' : e.message); $('mainMsg').textContent = say; PYCScanner.message('⚠️ ' + say + '\nScan it again.', '#f1c40f', true); }
     finally { busy = false; }
     if (waiting.length) setTimeout(function () { if (waiting.length) check(waiting.shift()); }, 1200);
   }

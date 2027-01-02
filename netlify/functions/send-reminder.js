@@ -1,14 +1,17 @@
-const { requireAdmin } = require('./admin-auth-helper');
-const { inBatches } = require('./rows-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
+const { TEST_MARK } = require('./test-mode');
 const { createClient } = require('@supabase/supabase-js');
 const SibApiV3Sdk = require('sib-api-v3-sdk');
 
+// reminder_sent_at: empty = not mailed; STARTED = an email was begun and never confirmed; a real time = mailed.
+// A batch is marked STARTED before any email goes out, so two people pressing the button, a stopped
+// function or a lost answer can't mail anyone twice, and nobody counts as mailed without being mailed.
+const STARTED = '2000-01-01T00:00:00+00:00';
+const NOT_TEST = 'other_source.is.null,other_source.neq."' + TEST_MARK + '"'; // staff test sign-ups get no reminder
+
 exports.handler = async (event, context) => {
   // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first reads, below
   // Add CORS headers
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
@@ -36,12 +39,14 @@ exports.handler = async (event, context) => {
 
     // How many to send per call. The frontend calls this repeatedly until done.
     // Kept small so each call finishes well within Netlify's function time limit.
-    let batchSize = 25;
+    let batchSize = 25, skip = [];
     try {
       const body = event.body ? JSON.parse(event.body) : {};
       if (body && body.batchSize && Number.isFinite(body.batchSize)) {
-        batchSize = Math.min(Math.max(parseInt(body.batchSize, 10), 1), 50);
+        batchSize = Math.min(Math.max(parseInt(body.batchSize, 10), 1), 25);
       }
+      // People whose address was refused earlier in this run: not tried again until the next press.
+      if (body && Array.isArray(body.skip)) skip = body.skip.filter(id => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 200);
     } catch (e) { /* ignore bad body, use default */ }
 
     // Progress totals (for the dashboard readout). These are cheap COUNT queries.
@@ -49,24 +54,20 @@ exports.handler = async (event, context) => {
     // Because we stamp reminder_sent_at after each send, re-running this skips
     // anyone already done — so a restart never double-sends.
     // All three are asked for together.
-    const [{ count: totalPaid }, { count: alreadySent }, { data: registrations, error: fetchError }] = await Promise.all([
-      supabase
+    const paid = () => supabase.from('registrations').select('id', { count: 'exact', head: true }).eq('payment_status', 'Paid').or(NOT_TEST);
+    const { denied, data: found } = await guardedReads(event, ['admin'], () => {
+      let next = supabase
         .from('registrations')
-        .select('id', { count: 'exact', head: true })
-        .eq('payment_status', 'Paid'),
-      supabase
-        .from('registrations')
-        .select('id', { count: 'exact', head: true })
+        .select('id, first_name, last_name, email, confirmation_number, tshirt_size, meal_plan')
         .eq('payment_status', 'Paid')
-        .not('reminder_sent_at', 'is', null),
-      supabase
-        .from('registrations')
-        .select('*')
-        .eq('payment_status', 'Paid')
-        .is('reminder_sent_at', null)
-        .order('created_at', { ascending: true })
-        .limit(batchSize)
-    ]);
+        .or(NOT_TEST)
+        .is('reminder_sent_at', null);
+      if (skip.length) next = next.not('id', 'in', '(' + skip.join(',') + ')');
+      return Promise.all([paid(), paid().gt('reminder_sent_at', STARTED), paid().eq('reminder_sent_at', STARTED),
+        next.order('created_at', { ascending: true }).order('id').limit(batchSize)]);
+    });
+    if (denied) return denied;
+    const [{ count: totalPaid }, { count: alreadySent }, { count: unsureBefore }, { data: registrations, error: fetchError }] = found;
 
     if (fetchError) {
       console.error('Fetch error:', fetchError && fetchError.message);
@@ -85,6 +86,7 @@ exports.handler = async (event, context) => {
           sent: 0,
           failed: 0,
           remaining: 0,
+          unsure: unsureBefore || 0,
           totalPaid: totalPaid || 0,
           totalSent: alreadySent || 0
         })
@@ -98,41 +100,43 @@ exports.handler = async (event, context) => {
     apiKey.apiKey = process.env.BREVO_API_KEY;
     const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
 
-    let sent = 0;
-    let failed = 0;
-    const failedEmails = [];
+    // Claim the batch: only people nobody else has started on in the meantime.
+    const { data: claimed, error: claimError } = await supabase
+      .from('registrations')
+      .update({ reminder_sent_at: STARTED })
+      .in('id', registrations.map(r => r.id))
+      .is('reminder_sent_at', null)
+      .select('id');
+    if (claimError) throw new Error('Nothing was sent: ' + claimError.message);
+    const mine = new Set(claimed.map(r => r.id));
 
-    // Up to thirteen at a time, so two rounds for a batch; each person is still stamped right after their own email.
-    await inBatches(registrations, 13, async registration => {
+    // All at once: one round of emails stays inside Netlify's time limit even when the mail service is slow.
+    const sentIds = [], refused = [];
+    let unsure = 0;
+    await Promise.all(registrations.filter(r => mine.has(r.id)).map(async registration => {
       try {
         await sendReminderEmail(apiInstance, registration);
-        // Stamp as sent IMMEDIATELY so even a crash on the next email keeps this
-        // person marked done (no double-send on restart).
-        const { error: stampError } = await supabase
-          .from('registrations')
-          .update({ reminder_sent_at: new Date().toISOString() })
-          .eq('id', registration.id);
-        if (stampError) {
-          // Email went out but we couldn't record it — log it so admin is aware.
-          // We do NOT count it as failed (the email was delivered), but flag it.
-          console.error('Sent but failed to stamp ' + registration.id + ':', stampError.message);
-        }
-        sent++;
-      } catch (emailError) {
-        console.error(`Reminder failed for ${registration.id}:`, emailError && emailError.message);
-        failed++;
-        failedEmails.push(registration.email);
+        sentIds.push(registration.id);
+      } catch (e) {
+        console.error(`Reminder failed for ${registration.id}:`, e && e.message);
+        // A clear "no" from the mail service: free them for a later try. No answer: it may have gone out, so leave it.
+        if (e && e.status >= 400 && e.status < 500) refused.push(registration); else unsure++;
       }
-    });
+    }));
+    const mark = async (ids, value) => {
+      for (let attempt = 0; ids.length && attempt < 2; attempt++) {
+        const { error } = await supabase.from('registrations').update({ reminder_sent_at: value }).in('id', ids);
+        if (!error) return true;
+        console.error('Reminder marks not saved:', error.message);
+      }
+      return !ids.length;
+    };
+    const [saved] = await Promise.all([mark(sentIds, new Date().toISOString()), mark(refused.map(r => r.id), null)]);
+    if (!saved) throw new Error(sentIds.length + ' emails went out but could not be marked. They will not be mailed again. Please try again in a few minutes.');
 
-    // How many paid people still have no reminder after this batch?
-    const { count: remainingCount } = await supabase
-      .from('registrations')
-      .select('id', { count: 'exact', head: true })
-      .eq('payment_status', 'Paid')
-      .is('reminder_sent_at', null);
-
-    const remaining = remainingCount || 0;
+    const sent = sentIds.length, failed = refused.length, failedEmails = refused.map(r => r.email);
+    // Counted from the numbers above instead of asking again; the next batch counts afresh anyway.
+    const remaining = Math.max(0, (totalPaid || 0) - (alreadySent || 0) - (unsureBefore || 0) - mine.size - skip.length);
 
     return {
       statusCode: 200,
@@ -144,6 +148,9 @@ exports.handler = async (event, context) => {
         sent: sent,
         failed: failed,
         failedEmails: failedEmails,
+        failedIds: refused.map(r => r.id),
+        unsure: (unsureBefore || 0) + unsure,
+        busy: mine.size < registrations.length, // someone else is sending too
         remaining: remaining,
         totalPaid: totalPaid || 0,
         totalSent: (alreadySent || 0) + sent
@@ -164,11 +171,8 @@ exports.handler = async (event, context) => {
 };
 
 async function sendReminderEmail(apiInstance, registration) {
-  const mealPlanNames = {
-    'full': 'Full Meal Plan',
-    'half': 'Half Meal Plan'
-  };
-  const mealPlanName = mealPlanNames[registration.meal_plan] || 'Full Meal Plan';
+  const mealPlanNames = { 'vegan': 'Full Meal — Vegan', 'vegetarian': 'Full Meal — Vegetarian', 'none': 'No Meal Plan', 'full': 'Full Meal Plan', 'half': 'Half Meal Plan' };
+  const mealPlanName = mealPlanNames[registration.meal_plan] || registration.meal_plan || 'N/A';
 
   const emailHtml = `
 <!DOCTYPE html>

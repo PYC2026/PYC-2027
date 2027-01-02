@@ -609,7 +609,7 @@
             <div>
                 <h4>Links</h4>
                 <a href="/register-v2" data-register>Register</a>
-                <a href="/PYC_2027_Minor_Waiver.pdf" target="_blank" rel="noopener">Minor Waiver Form</a>
+                <a href="/PYC_2027_Minor_Waiver.pdf?v=1" target="_blank" rel="noopener">Minor Waiver Form</a>
                 <a href="#details">Details</a>
                 <a href="#theme">Theme</a>
                 <a href="#video">Video</a>
@@ -633,6 +633,7 @@
 <script src="/registration-switch.js?v=4"></script>
 <script>
 (function () {
+    var PYC_REGISTRATION = window.PYC_REGISTRATION || {}; // if the switch file fails to load, show the closed state
     // ---- Fill event details from PYC config ----
     function set(key, text) {
         document.querySelectorAll('[data-cfg="' + key + '"]').forEach(function (el) { el.textContent = text; });
@@ -689,10 +690,10 @@
         }
     }
 
-    // ---- The gallery's hidden photos start at the first touch of the strip, not one by one on arrival ----
+    // ---- The gallery's hidden photos start when the strip is first moved, not one by one on arrival ----
     var rail = document.getElementById('rail');
     var railPhotos = function () { rail.querySelectorAll('img[loading="lazy"]').forEach(function (im) { im.loading = 'eager'; }); };
-    ['touchstart', 'pointerenter', 'scroll'].forEach(function (ev) { rail.addEventListener(ev, railPhotos, { passive: true, once: true }); });
+    ['scroll', 'mouseenter'].forEach(function (ev) { rail.addEventListener(ev, railPhotos, { passive: true, once: true }); });
 
     // ---- Facebook's video player is heavy, so it starts when the video is about one screen away ----
     var video = document.querySelector('.video-frame iframe');
@@ -759,6 +760,7 @@
         function startPhotos() {
             if (photosStarted) return;
             photosStarted = true;
+            if (reduce) { revealImg.src = SHUTTER.revealSrc; return; } // the slats are not shown
             // One after the other: the photo on the slats shows first, so it gets the whole connection.
             var cover = new Image();
             cover.onload = cover.onerror = function () { revealImg.src = SHUTTER.revealSrc; };

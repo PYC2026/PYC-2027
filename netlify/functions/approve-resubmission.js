@@ -144,6 +144,12 @@ exports.handler = async (event, context) => {
       };
     }
 
+    const handled = status => ({ statusCode: 409, headers, body: JSON.stringify({ error: 'Already handled: this payment is now "' + status + '". Nothing was changed. Refresh the list.' }) });
+    // Someone else already decided (or a second card of the same family was tapped): change and mail nothing.
+    if (registration.payment_status !== 'Resubmitted') {
+      return handled(registration.payment_status);
+    }
+
     // Ensure confirmation_number exists before emailing
     if (!registration.confirmation_number) {
       try {
@@ -154,17 +160,21 @@ exports.handler = async (event, context) => {
     if (approve) {
       // APPROVE RESUBMISSION
       if (registration.group_id) {
-        const { error: updateError } = await supabase
+        const { data: changed, error: updateError } = await supabase
           .from('registrations')
           .update({ payment_status: 'Paid' })
-          .eq('group_id', registration.group_id);
+          .eq('group_id', registration.group_id).not('payment_status', 'in', '("Cancelled","Volunteer")')
+          .neq('payment_status', 'Paid').select('id');
         if (updateError) { console.error('Update error:', updateError && updateError.message); throw new Error('Failed to approve: ' + updateError.message); }
+        if (!changed.length) return handled('Paid');
       } else {
-        const { error: updateError } = await supabase
+        const { data: changed, error: updateError } = await supabase
           .from('registrations')
           .update({ payment_status: 'Paid' })
-          .eq('id', registrationId);
+          .eq('id', registrationId)
+          .neq('payment_status', 'Paid').select('id');
         if (updateError) { console.error('Update error:', updateError && updateError.message); throw new Error('Failed to approve: ' + updateError.message); }
+        if (!changed.length) return handled('Paid');
       }
 
       // Send the same approval email as a first approval: receipt, check-in QR code,
@@ -207,17 +217,21 @@ exports.handler = async (event, context) => {
     } else {
       // REJECT RESUBMISSION
       if (registration.group_id) {
-        const { error: updateError } = await supabase
+        const { data: changed, error: updateError } = await supabase
           .from('registrations')
           .update({ payment_status: 'Rejected', payment_proof_url: null })
-          .eq('group_id', registration.group_id);
+          .eq('group_id', registration.group_id).not('payment_status', 'in', '("Cancelled","Volunteer")')
+          .neq('payment_status', 'Rejected').select('id');
         if (updateError) { console.error('Update error:', updateError && updateError.message); throw new Error('Failed to reject: ' + updateError.message); }
+        if (!changed.length) return handled('Rejected');
       } else {
-        const { error: updateError } = await supabase
+        const { data: changed, error: updateError } = await supabase
           .from('registrations')
           .update({ payment_status: 'Rejected', payment_proof_url: null })
-          .eq('id', registrationId);
+          .eq('id', registrationId)
+          .neq('payment_status', 'Rejected').select('id');
         if (updateError) { console.error('Update error:', updateError && updateError.message); throw new Error('Failed to reject: ' + updateError.message); }
+        if (!changed.length) return handled('Rejected');
       }
 
       // Send rejection email

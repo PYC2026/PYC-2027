@@ -14,7 +14,8 @@ const { createClient } = require('@supabase/supabase-js');
  *   ?view=tools            everyone, for the "find missing..." tools; payment_proof_url is only true or null
  *   ?view=pyc              id and PYC number only
  *   ?view=proofs           only payments waiting for review, with the screenshot links
- *   ?view=payments         everyone with a payment, with the screenshot links
+ *   ?view=payments         everyone with a payment; says only whether there is a screenshot
+ *   ?view=proof&id=...     one person's screenshot link, asked for when "View" is tapped
  *   (no view)              every column of everyone, as before
  *
  * &tests=1 (admin login) keeps staff test sign-ups in, so a test can be approved like a real one.
@@ -28,10 +29,11 @@ const VIEWS = {
   tools: PERSON + ', created_at, email, gender, meal_plan, payment_proof_url',
   pyc: 'id, confirmation_number, other_source',
   proofs: PERSON + ', created_at, email, registration_type, group_id, total_amount, payment_method, payment_account, transaction_reference, payment_proof_url, payment_proof_uploaded_at',
-  payments: PERSON + ', created_at, total_amount, payment_method, payment_account, payment_proof_url, payment_proof_uploaded_at'
+  payments: PERSON + ', created_at, total_amount, payment_method, payment_account, payment_proof_url, payment_proof_uploaded_at',
+  proof: 'id, other_source, payment_proof_url'
 };
 // The smaller logins only get the views their own pages use.
-const VIEWS_FOR = { checkin: ['counts', 'group', 'groups', 'list', ''], accommodation: ['pyc', 'list', ''] };
+const VIEWS_FOR = { checkin: ['counts', 'group', 'groups'], accommodation: ['pyc', 'list', ''] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 exports.handler = async (event, context) => {
@@ -49,7 +51,7 @@ exports.handler = async (event, context) => {
   if (VIEWS_FOR[event.staffRole] && !VIEWS_FOR[event.staffRole].includes(view)) {
     return reply(403, { error: 'This login can\'t open that. Please use an admin login.' });
   }
-  if (view === 'group' && !UUID.test(q.id || '')) return reply(400, { error: 'Missing group' });
+  if ((view === 'group' || view === 'proof') && !UUID.test(q.id || '')) return reply(400, { error: 'Missing id' });
 
   try {
     const supabase = createClient(
@@ -70,18 +72,19 @@ exports.handler = async (event, context) => {
     // until every row is in. Sorting by id as well keeps the pages from overlapping.
     const all = await readAll(later => {
       let query = supabase.from('registrations').select(VIEWS[view] || '*', later ? {} : { count: 'exact' });
+      if (view === 'proof') query = query.eq('id', q.id);
       if (view === 'group') query = query.eq('group_id', q.id);
       if (view === 'groups') query = query.eq('registration_type', 'group');
       if (view === 'proofs') query = query.eq('payment_status', 'Pending Review').not('payment_proof_url', 'is', null);
       return query.order('created_at', { ascending: false }).order('id');
-    }, { groups: 2, list: 3, tools: 3, pyc: 3, payments: 3 }[view] || 1);
+    }, { groups: 2, list: 4, tools: 4, pyc: 4, payments: 4 }[view] || 1);
 
     // Staff test sign-ups stay out of every list and count. The payment review tabs ask for
     // them with ?tests=1 (admin login), so a test can be approved like a real one.
     const withTests = event.staffRole === 'admin' && q.tests === '1';
     let rows = withTests ? all.map(r => (isTest(r) ? Object.assign({ is_test: true }, r) : r)) : all.filter(r => !isTest(r));
     if (view) rows = rows.map(({ other_source, ...r }) => r);
-    if (view === 'tools') rows.forEach(r => { r.payment_proof_url = r.payment_proof_url ? true : null; });
+    if (view === 'tools' || view === 'payments') rows.forEach(r => { r.payment_proof_url = r.payment_proof_url ? true : null; });
 
     return reply(200, forRole(event, rows));
 

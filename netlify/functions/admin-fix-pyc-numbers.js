@@ -204,6 +204,7 @@ exports.handler = async (event) => {
     const slice = workItems.slice(0, limit);
     report.remaining = Math.max(0, totalWork - slice.length);
 
+    const mailing = [];
     for (const item of slice) {
       const m = item.member;
       const planned = {
@@ -234,18 +235,17 @@ exports.handler = async (event) => {
           planned.statusAfter = 'Paid';
         }
 
-        try {
-          await sendPycCorrectionEmail(m, item.hasMinorInGroup);
-          planned.emailSent = true;
-        } catch (mailErr) {
-          report.errors.push({ id: m.id, email: m.email, stage: 'email', error: mailErr.message });
-        }
-
+        // Numbers go one after another (each needs the last one); the emails go next to each other.
+        mailing.push(sendPycCorrectionEmail(m, item.hasMinorInGroup)
+          .then(() => { planned.emailSent = true; })
+          .catch(mailErr => { report.errors.push({ id: m.id, email: m.email, stage: 'email', error: mailErr.message }); }));
         report.processed.push(planned);
       } catch (perErr) {
         report.errors.push({ id: m.id, email: m.email, stage: 'assign', error: perErr.message });
       }
     }
+
+    await Promise.all(mailing);
 
     report.summary = {
       processedCount: report.processed.length,

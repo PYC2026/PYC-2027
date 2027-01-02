@@ -37,6 +37,7 @@ exports.handler = async (event, context) => {
     // an exact reservation ID plus the email it was made with, while lodging is open.
     // It returns just the fields that page shows.
     const session = await validateAdminSession(extractSessionToken(event));
+    if (session.retry) return { statusCode: 503, headers, body: JSON.stringify({ error: 'Could not check your login just now. Please try again.' }) };
     if (!session.valid) {
       const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (searchType !== 'id' || !UUID_RE.test(query)) {
@@ -47,10 +48,19 @@ exports.handler = async (event, context) => {
       const email = String(parsed.email || '').trim().toLowerCase();
       const { data } = await supabase
         .from('accommodation_reservations')
-        .select('id, registrant_email, accommodation_type, spots_requested, total_amount, payment_account')
+        .select('id, registrant_email, accommodation_type, spots_requested, total_amount, payment_account, payment_proof_url')
         .eq('id', query)
         .limit(1);
-      return { statusCode: 200, headers, body: JSON.stringify({ success: true, results: (data || []).filter(r => email && String(r.registrant_email || '').trim().toLowerCase() === email).map(({ registrant_email, ...rest }) => rest) }) };
+      const mine = (data || []).filter(r => email && String(r.registrant_email || '').trim().toLowerCase() === email);
+      // Two kinds of lodging paid with one screenshot: show both and the whole amount
+      if (mine[0] && mine[0].payment_proof_url) {
+        const { data: all } = await supabase.from('accommodation_reservations').select('accommodation_type, spots_requested, total_amount')
+          .eq('payment_proof_url', mine[0].payment_proof_url).eq('registrant_email', mine[0].registrant_email).in('payment_status', ['Rejected', 'Resubmitted']);
+        const NAMES = { girls_dorm: 'Girls Dorm', boys_dorm: 'Boys Dorm', camping: 'Camping' };
+        if (all && all.length > 1) Object.assign(mine[0], { accommodation_type: all.map(r => NAMES[r.accommodation_type] || r.accommodation_type).join(' + '),
+          spots_requested: all.reduce((n, r) => n + r.spots_requested, 0), total_amount: all.reduce((n, r) => n + Number(r.total_amount), 0) });
+      }
+      return { statusCode: 200, headers, body: JSON.stringify({ success: true, results: mine.map(({ registrant_email, payment_proof_url, ...rest }) => rest) }) };
     }
     if (!['admin', 'accommodation'].includes(session.role)) {
       return { statusCode: 403, headers, body: JSON.stringify({ error: 'This login can\'t open that. Please use an admin login.' }) };

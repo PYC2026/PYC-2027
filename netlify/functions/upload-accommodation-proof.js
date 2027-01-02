@@ -34,13 +34,27 @@ async function saveCart(supabase, { registrantEmail, ownPyc, cartItems, paymentM
 
   // 2. One person, one spot; the screenshot goes up at the same time
   const bucket = supabase.storage.from('payment-proofs');
-  const path = `accommodation-proofs/${crypto.randomUUID()}_${Date.now()}.${img.ext}`;
-  const [{ data: people, error: e1 }, { data: held, error: e2 }, { error: uploadError }] = await Promise.all([
+  // Named after email + reference, as the sign-up does: two copies of one booking arriving together can't both store it.
+  const key = crypto.createHash('sha256').update(me.email + '|' + transactionReference.substring(0, 100)).digest('hex').slice(0, 40);
+  let path = `accommodation-proofs/v2-${key}`;
+  let [{ data: people, error: e1 }, { data: held, error: e2 }, { error: uploadError }] = await Promise.all([
     supabase.from('registrations').select('id').eq('email', me.email),
     supabase.from('accommodation_reservations').select('accommodation_type, spots_requested, transaction_reference')
       .eq('registrant_email', me.email).in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']),
     bucket.upload(path, img.buffer, { contentType: img.mime, upsert: false })
   ]);
+  if (uploadError && /exist|duplicate/i.test(uploadError.message || '')) {
+    // The other copy is being saved right now (wait for it), or an earlier try stored only the picture (use a new name).
+    for (let i = 0; i < 6 && !e2 && !held.some(r => r.transaction_reference === transactionReference.substring(0, 100)); i++) {
+      await new Promise(r => setTimeout(r, 500));
+      ({ data: held, error: e2 } = await supabase.from('accommodation_reservations').select('accommodation_type, spots_requested, transaction_reference')
+        .eq('registrant_email', me.email).in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']));
+    }
+    if (!e2 && !held.some(r => r.transaction_reference === transactionReference.substring(0, 100))) {
+      path = `accommodation-proofs/v2-${crypto.randomUUID()}.${img.ext}`;
+      ({ error: uploadError } = await bucket.upload(path, img.buffer, { contentType: img.mime, upsert: false }));
+    }
+  }
   const dropPicture = () => (uploadError ? null : bucket.remove([path]).catch(() => {}));
   if (e1 || e2) { await dropPicture(); throw new Error((e1 || e2).message); }
   const reference = transactionReference.substring(0, 100);
@@ -218,12 +232,15 @@ exports.handler = withLodgingOpen(async (event) => {
         updated_at: new Date().toISOString()
     };
 
-    const { data: changed, error: updateError } = await supabase.from('accommodation_reservations').update(updatePayload)
-      .eq('id', reservationId).in('payment_status', ['Pending', 'Rejected', 'Resubmitted']).select('id');
+    // A booking with two kinds of lodging is two rows with one screenshot: the new one counts for both.
+    const update = supabase.from('accommodation_reservations').update(updatePayload);
+    const { data: changed, error: updateError } = await (isResubmission && record.payment_proof_url
+      ? update.eq('payment_proof_url', record.payment_proof_url).eq('registrant_email', record.registrant_email)
+      : update.eq('id', reservationId)).in('payment_status', ['Pending', 'Rejected', 'Resubmitted']).select('*');
     if (updateError) throw new Error(updateError.message);
     if (!changed || !changed.length) return { statusCode: 409, headers, body: JSON.stringify({ error: 'This reservation was just changed by the PYC team. Please check your email.' }) };
 
-    try { await sendPendingEmail({ ...record, ...updatePayload }, knownNumber); } catch (emailErr) { console.error('Email send error (non-fatal):', emailErr.message); }
+    try { await (changed.length > 1 ? sendPendingEmailBatch(changed, knownNumber) : sendPendingEmail({ ...record, ...updatePayload }, knownNumber)); } catch (emailErr) { console.error('Email send error (non-fatal):', emailErr.message); }
 
     return {
       statusCode: 200,

@@ -95,15 +95,17 @@ exports.handler = async (event) => {
     const newPyc = 'PYC-' + String(nextNum).padStart(4, '0');
 
     // Assign
-    const { error: updErr } = await supabase
+    const { data: assigned, error: updErr } = await supabase
       .from('registrations')
       .update({ confirmation_number: newPyc })
-      .eq('id', registrationId);
+      .eq('id', registrationId).is('confirmation_number', null).select('id');
 
     if (updErr) {
       console.error('PYC assign update error:', updErr.message);
       return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to assign PYC: ' + updErr.message }) };
     }
+
+    if (!assigned || !assigned.length) return { statusCode: 409, headers, body: JSON.stringify({ error: 'Someone else just gave this person a number. Please refresh.' }) };
 
     // Re-fetch the updated record so the email function gets full + fresh data
     const { data: updatedReg } = await supabase
