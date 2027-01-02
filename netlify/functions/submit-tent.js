@@ -1,6 +1,6 @@
 const { createClient } = require('@supabase/supabase-js');
 const { isRateLimited } = require('./abuse-guard');
-const { withLodgingOpen, findOwn, findCompanion, fullName } = require('./lodging-guard');
+const { withLodgingOpen, byNumbers, ownFrom, companionFrom, fullName } = require('./lodging-guard');
 
 const TOTAL_CANOPIES = 10;
 const TENTS_PER_CANOPY = 40;
@@ -95,7 +95,15 @@ exports.handler = withLodgingOpen(async (event) => {
 
     // Who is asking: email + PYC number must match. Everyone in the tents is read from the
     // registrations: someone in the same group, or a companion by full name + PYC number.
-    const me = await findOwn(supabase, registrantEmail, ownPyc);
+    // Everyone in one trip, next to the tents already booked.
+    const [found, { data: activeTents, error: countErr }] = await Promise.all([
+      byNumbers(supabase, tents.reduce((all, t) => all.concat(t.members.map(m => m && m.pycNumber)), [ownPyc])),
+      supabase.from('tent_reservations')
+        .select('id, registrant_email, members, payment_status, canopy_number, tent_group_type')
+        .eq('status', 'Active').in('payment_status', ['Pending', 'Pending Review', 'Resubmitted', 'Paid'])
+    ]);
+    if (countErr) throw new Error(countErr.message);
+    const me = ownFrom(found, registrantEmail, ownPyc);
     if (!me) return { statusCode: 403, headers, body: JSON.stringify({ error: 'Email and PYC number do not match.' }) };
     if (me.payment_status !== 'Paid' && me.payment_status !== 'Pending Review') {
       return { statusCode: 403, headers, body: JSON.stringify({ error: 'Please complete your conference registration payment first.' }) };
@@ -104,7 +112,7 @@ exports.handler = withLodgingOpen(async (event) => {
     for (const tent of tents) {
       const checked = [];
       for (const m of tent.members) {
-        const r = await findCompanion(supabase, m && m.name, m && m.pycNumber);
+        const r = companionFrom(found, m && m.name, m && m.pycNumber);
         if (!r || checked.some(c => c.registrationId === r.id)) {
           return { statusCode: 400, headers, body: JSON.stringify({ error: 'Please check the names and PYC numbers in each tent.' }) };
         }
@@ -113,20 +121,11 @@ exports.handler = withLodgingOpen(async (event) => {
       tent.members = checked;
     }
 
-    // STALE CLEANUP: Delete any old Pending tent reservations from this same email.
-    // These are stale records from abandoned reservations — the user is now re-trying.
-    // We only delete Pending (no proof uploaded) — never touch Pending Review/Resubmitted/Paid.
-    {
-      const { error: cleanupErr } = await supabase
-        .from('tent_reservations')
-        .delete()
-        .eq('registrant_email', me.email)
-        .eq('payment_status', 'Pending');
-      if (cleanupErr) {
-        console.warn('Stale tent cleanup warning:', cleanupErr.message);
-        // Don't fail the request on cleanup errors — just log
-      }
-    }
+    // Old tries of this same email without a screenshot: they don't count below, and are removed
+    // once the new booking is saved. Never touches one with a screenshot.
+    const isStale = t => t.payment_status === 'Pending' && t.registrant_email === me.email;
+    const staleIds = activeTents.filter(isStale).map(t => t.id);
+    const held = activeTents.filter(t => !isStale(t));
 
     // Check if any of the members already have a tent reservation WITH PROOF UPLOADED.
     // We only block on Pending Review / Resubmitted / Paid — not bare Pending (abandoned).
@@ -138,11 +137,7 @@ exports.handler = withLodgingOpen(async (event) => {
     }
 
     if (allMemberPycs.length > 0) {
-      const { data: existingTents } = await supabase
-        .from('tent_reservations')
-        .select('members, registrant_name, payment_status')
-        .eq('status', 'Active')
-        .in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']);
+      const existingTents = held.filter(t => t.payment_status !== 'Pending');
 
       if (existingTents && existingTents.length > 0) {
         for (const existing of existingTents) {
@@ -161,21 +156,6 @@ exports.handler = withLodgingOpen(async (event) => {
       }
     }
 
-    // Get current canopy occupancy to auto-assign.
-    // Keep 'Pending' here so canopy slots held by recent submissions aren't double-assigned
-    // during the brief window before proof upload. Stale Pending records have already been
-    // cleaned up above for this registrant.
-    const { data: activeTents, error: countErr } = await supabase
-      .from('tent_reservations')
-      .select('canopy_number, tent_group_type')
-      .eq('status', 'Active')
-      .in('payment_status', ['Pending', 'Pending Review', 'Resubmitted', 'Paid']);
-
-    if (countErr) {
-      console.error('Count error:', countErr.message);
-      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Server error' }) };
-    }
-
     // Count tents per canopy + track group type distribution within each canopy.
     // canopyCounts[n] = number of tents, canopyTypes[n] = { solo, married, family, friends }
     const canopyCounts = {};
@@ -184,8 +164,8 @@ exports.handler = withLodgingOpen(async (event) => {
       canopyCounts[i] = 0;
       canopyTypes[i] = { solo: 0, married: 0, family: 0, friends: 0, unknown: 0 };
     }
-    if (activeTents) {
-      for (const t of activeTents) {
+    {
+      for (const t of held) {
         const n = t.canopy_number;
         canopyCounts[n] = (canopyCounts[n] || 0) + 1;
         if (!canopyTypes[n]) canopyTypes[n] = { solo: 0, married: 0, family: 0, friends: 0, unknown: 0 };
@@ -196,7 +176,7 @@ exports.handler = withLodgingOpen(async (event) => {
     }
 
     // Check total availability
-    const totalUsed = activeTents ? activeTents.length : 0;
+    const totalUsed = held.length;
     const totalAvailable = (TOTAL_CANOPIES * TENTS_PER_CANOPY) - totalUsed;
     if (tents.length > totalAvailable) {
       return { statusCode: 409, headers, body: JSON.stringify({
@@ -213,7 +193,7 @@ exports.handler = withLodgingOpen(async (event) => {
     //      Prefer the one with the most same-type tents (denser cluster).
     //   2. If none exists, fall back to the first empty/lowest-numbered canopy with space.
     //   This means "married" tents cluster together, "family" tents cluster, etc.
-    const createdReservations = [];
+    const createdReservations = [], rows = [];
     for (const tent of tents) {
       let assignedCanopy = null;
 
@@ -246,9 +226,7 @@ exports.handler = withLodgingOpen(async (event) => {
 
       const tentTotal = (tent.members ? tent.members.length : 0) * PRICE_PER_PERSON;
 
-      const { data: newRes, error: insertErr } = await supabase
-        .from('tent_reservations')
-        .insert([{
+      rows.push({
           registration_id: registrationId,
           registrant_name: registrantName,
           registrant_email: me.email,
@@ -261,24 +239,28 @@ exports.handler = withLodgingOpen(async (event) => {
           price_per_person: PRICE_PER_PERSON,
           total_amount: tentTotal,
           group_id: groupId
-        }])
-        .select()
-        .single();
-
-      if (insertErr) {
-        console.error('Tent insert error:', insertErr.message);
-        return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to create tent reservation' }) };
-      }
+      });
 
       canopyCounts[assignedCanopy]++;
       canopyTypes[assignedCanopy][tent.groupType] = (canopyTypes[assignedCanopy][tent.groupType] || 0) + 1;
       createdReservations.push({
-        id: newRes.id,
         tentSize: tent.tentSize,
         members: tent.members,
         canopyNumber: assignedCanopy,
         totalAmount: tentTotal
       });
+    }
+
+    // All tents in one statement (all saved or none), then the old tries go.
+    const { data: saved, error: insertErr } = await supabase.from('tent_reservations').insert(rows).select('id');
+    if (insertErr) {
+      console.error('Tent insert error:', insertErr.message);
+      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to create tent reservation' }) };
+    }
+    createdReservations.forEach((r, i) => { r.id = saved[i] && saved[i].id; });
+    if (staleIds.length) {
+      const { error: cleanupErr } = await supabase.from('tent_reservations').delete().in('id', staleIds).eq('payment_status', 'Pending');
+      if (cleanupErr) console.warn('Stale tent cleanup warning:', cleanupErr.message);
     }
 
     const grandTotal = createdReservations.reduce(function(s,r){return s+(r.totalAmount||0);}, 0);

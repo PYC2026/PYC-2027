@@ -1,12 +1,8 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { requireAdmin, readsOnly } = require('./admin-auth-helper');
+const { readAll } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
-exports.handler = async (event, context) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'checkin', 'accommodation']);
-    if (denied) return denied;
-  }
+const work = async (event) => {
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type',
@@ -38,42 +34,22 @@ exports.handler = async (event, context) => {
         return { statusCode: 400, headers, body: JSON.stringify({ error: 'Search query required (min 2 characters)' }) };
       }
 
-      let results;
-      if (searchType === 'email') {
-        const { data } = await supabase
+      // The matches and the room-type names, asked for together
+      const column = searchType === 'email' ? 'registrant_email' : searchType === 'ref' ? 'transaction_reference' : 'registrant_name';
+      const [{ data: results }, { data: types }] = await Promise.all([
+        supabase
           .from('accommodation_reservations')
           .select('*')
-          .ilike('registrant_email', `%${query}%`)
+          .ilike(column, `%${query}%`)
           .not('payment_status', 'in', '("Cancelled","Rejected")')
           .order('created_at', { ascending: false })
-          .limit(50);
-        results = data;
-      } else if (searchType === 'ref') {
-        const { data } = await supabase
-          .from('accommodation_reservations')
-          .select('*')
-          .ilike('transaction_reference', `%${query}%`)
-          .not('payment_status', 'in', '("Cancelled","Rejected")')
-          .order('created_at', { ascending: false })
-          .limit(50);
-        results = data;
-      } else {
-        const { data } = await supabase
-          .from('accommodation_reservations')
-          .select('*')
-          .ilike('registrant_name', `%${query}%`)
-          .not('payment_status', 'in', '("Cancelled","Rejected")')
-          .order('created_at', { ascending: false })
-          .limit(50);
-        results = data;
-      }
-
-      // Get type display names
-      const { data: types } = await supabase.from('accommodation_types').select('id, display_name');
+          .limit(50),
+        supabase.from('accommodation_types').select('id, display_name')
+      ]);
       const typeMap = {};
       (types || []).forEach(t => { typeMap[t.id] = t.display_name; });
 
-      const enriched = (results || []).map(r => ({
+      const enriched = (results || []).map(({ payment_proof_url, ...r }) => ({
         ...r,
         accommodation_display: typeMap[r.accommodation_type] || r.accommodation_type
       }));
@@ -86,24 +62,11 @@ exports.handler = async (event, context) => {
     // 1000-row cap) so the room map can mark who is checked in. Only the fields the
     // map needs are selected to keep the payload small.
     if (action === 'all_reservations') {
-      const PAGE = 1000;
-      let all = [];
-      let from = 0;
-      while (true) {
-        const { data, error } = await supabase
-          .from('accommodation_reservations')
-          .select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested, payment_status, checked_in, room_assignment')
-          .not('payment_status', 'in', '("Cancelled","Rejected")')
-          .range(from, from + PAGE - 1);
-        if (error) {
-          return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to fetch reservations' }) };
-        }
-        const batch = data || [];
-        all = all.concat(batch);
-        if (batch.length < PAGE) break;
-        from += PAGE;
-        if (from > 100000) break;
-      }
+      const all = await readAll(() => supabase
+        .from('accommodation_reservations')
+        .select('id, registration_id, registrant_name, registrant_email, accommodation_type, spots_requested, payment_status, checked_in, room_assignment', { count: 'exact' })
+        .not('payment_status', 'in', '("Cancelled","Rejected")')
+        .order('id'));
       return { statusCode: 200, headers, body: JSON.stringify({ success: true, results: all }) };
     }
 
@@ -132,7 +95,7 @@ exports.handler = async (event, context) => {
         .from('accommodation_reservations')
         .update(updateData)
         .eq('id', reservationId)
-        .select()
+        .select('id, registrant_name, checked_in, checked_in_at, room_assignment')
         .single();
 
       if (updateErr) {
@@ -153,11 +116,13 @@ exports.handler = async (event, context) => {
 
     // Action: stats
     if (action === 'stats') {
-      const { data: types } = await supabase.from('accommodation_types').select('*').eq('is_active', true);
-      const { data: reservations } = await supabase
-        .from('accommodation_reservations')
-        .select('accommodation_type, spots_requested, payment_status, checked_in')
-        .not('payment_status', 'in', '("Cancelled","Rejected")');
+      const [{ data: types }, { data: reservations }] = await Promise.all([
+        supabase.from('accommodation_types').select('*').eq('is_active', true),
+        supabase
+          .from('accommodation_reservations')
+          .select('accommodation_type, spots_requested, payment_status, checked_in')
+          .not('payment_status', 'in', '("Cancelled","Rejected")')
+      ]);
 
       const stats = (types || []).map(t => {
         const typeRes = (reservations || []).filter(r => r.accommodation_type === t.id);
@@ -197,5 +162,16 @@ exports.handler = async (event, context) => {
   }
 };
 
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);
+// Staff login required; the list says which logins may use this. Searches and lists run next to the
+// login check; a check-in or undo only starts after it.
+const ROLES = ['admin', 'checkin', 'accommodation'];
+exports.handler = async (event, context) => {
+  let action = '';
+  try { action = (JSON.parse(event.body || '{}') || {}).action; } catch (e) { /* not JSON */ }
+  if (['search', 'all_reservations', 'stats'].includes(action)) return readsOnly(ROLES, work)(event, context);
+  if (event.httpMethod !== 'OPTIONS') {
+    const denied = await requireAdmin(event, ROLES);
+    if (denied) return denied;
+  }
+  return work(event, context);
+};

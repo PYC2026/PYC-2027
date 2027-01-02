@@ -6,9 +6,10 @@ const up = v => String(v || '').trim().toUpperCase();
 const membersOf = r => (Array.isArray(r.requested_members) ? r.requested_members : []);
 
 async function activeRequests(supabase) {
-  const { data: res, error: e1 } = await supabase.from('accommodation_reservations')
-    .select('registration_id').in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']);
-  const { data: all, error: e2 } = await supabase.from('roommate_requests').select('*').eq('status', 'Active');
+  const [{ data: res, error: e1 }, { data: all, error: e2 }] = await Promise.all([
+    supabase.from('accommodation_reservations').select('registration_id').in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']),
+    supabase.from('roommate_requests').select('*').eq('status', 'Active')
+  ]);
   if (e1 || e2) throw new Error((e1 || e2).message);
   const booked = new Set((res || []).map(r => r.registration_id).filter(Boolean));
   return { all: all || [], blocking: (all || []).filter(r => booked.has(r.requester_registration_id)) };

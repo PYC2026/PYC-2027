@@ -14,6 +14,10 @@ const { createClient } = require('@supabase/supabase-js');
 const BUCKET = 'payment-proofs';
 const MARKER = '/storage/v1/object/public/' + BUCKET + '/';
 const SIGNED_URL_SECONDS = 60 * 60; // 1 hour
+// A signed link is handed out again for 20 minutes (so it still works for 40 or more): the lists
+// open faster, and a browser that already has the picture doesn't download it again.
+const REUSE_MS = 20 * 60 * 1000;
+const made = new Map(); // path -> { url, until }
 
 function pathFromUrl(url) {
   const i = url.indexOf(MARKER);
@@ -54,18 +58,25 @@ async function signProofUrls(data) {
   if (!found.size) return data;
 
   const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
-  const paths = Array.from(found);
   const map = {};
+  const paths = Array.from(found).filter(p => {
+    const known = made.get(p);
+    if (!known || known.until < Date.now()) return true;
+    map[p] = known.url;
+    return false;
+  });
+  if (made.size > 5000) made.clear();
   // createSignedUrls takes a list; keep batches modest.
-  for (let i = 0; i < paths.length; i += 500) {
-    const batch = paths.slice(i, i + 500);
+  const batches = [];
+  for (let i = 0; i < paths.length; i += 500) batches.push(paths.slice(i, i + 500));
+  await Promise.all(batches.map(async batch => {
     const { data: signed, error } = await supabase.storage.from(BUCKET).createSignedUrls(batch, SIGNED_URL_SECONDS);
     if (error || !signed) {
       console.error('signProofUrls error:', error && error.message);
-      continue; // leave those addresses as they were
+      return; // leave those addresses as they were
     }
-    signed.forEach(s => { if (s && s.path && s.signedUrl) map[s.path] = s.signedUrl; });
-  }
+    signed.forEach(s => { if (s && s.path && s.signedUrl) { map[s.path] = s.signedUrl; made.set(s.path, { url: s.signedUrl, until: Date.now() + REUSE_MS }); } });
+  }));
   return replace(data, map);
 }
 

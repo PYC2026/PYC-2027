@@ -1,13 +1,9 @@
 const { isTest } = require('./test-mode');
-const { requireAdmin } = require('./admin-auth-helper');
+const { readsOnly } = require('./admin-auth-helper');
+const { readAll } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 exports.handler = async (event, context) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event);
-    if (denied) return denied;
-  }
   if (event.httpMethod !== 'GET') {
     return {
       statusCode: 405,
@@ -21,27 +17,12 @@ exports.handler = async (event, context) => {
       process.env.SUPABASE_SERVICE_KEY
     );
 
-    // Get ALL registrations. PostgREST caps each request at 1000 rows, so a plain
-    // select('*') would only count the first 1000 and undercount the stats (and
-    // therefore meal/t-shirt planning). Page through until all rows are fetched.
-    const PAGE = 1000;
-    let registrations = [];
-    let from = 0;
-    while (true) {
-      const { data, error } = await supabase
-        .from('registrations')
-        .select('*')
-        .range(from, from + PAGE - 1);
-      if (error) {
-        console.error('Stats error:', error && error.message);
-        throw new Error('Failed to fetch statistics: ' + error.message);
-      }
-      const batch = data || [];
-      registrations = registrations.concat(batch);
-      if (batch.length < PAGE) break;
-      from += PAGE;
-      if (from > 100000) break;
-    }
+    // Every registration, but only the columns counted below. readAll pages past the
+    // 1000-row limit, so nobody is missing from the meal and t-shirt numbers.
+    let registrations = await readAll(later => supabase
+      .from('registrations')
+      .select('other_source, payment_status, checked_in, location_type, region, gender, pyc_count, age, meal_plan, tshirt_size', later ? {} : { count: 'exact' })
+      .order('id'), 3);
 
     registrations = registrations.filter(r => !isTest(r)); // staff test sign-ups don't count
 
@@ -106,7 +87,9 @@ exports.handler = async (event, context) => {
         l:    paid.filter(r => r.tshirt_size === 'l').length,
         xl:   paid.filter(r => r.tshirt_size === 'xl').length,
         '2xl': paid.filter(r => r.tshirt_size === '2xl').length,
-        '3xl': paid.filter(r => r.tshirt_size === '3xl').length
+        '3xl': paid.filter(r => r.tshirt_size === '3xl').length,
+        '4xl': paid.filter(r => r.tshirt_size === '4xl').length,
+        '5xl': paid.filter(r => r.tshirt_size === '5xl').length
       },
       volunteers: registrations.filter(r => r.payment_status === 'Volunteer').length
     };
@@ -128,5 +111,5 @@ exports.handler = async (event, context) => {
   }
 };
 
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);
+// Staff login required; the list says which logins may use this.
+exports.handler = readsOnly(['admin'], exports.handler);

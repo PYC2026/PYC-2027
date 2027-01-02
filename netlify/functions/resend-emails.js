@@ -1,4 +1,5 @@
 const { requireAdmin } = require('./admin-auth-helper');
+const { inBatches, chunks } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 const { sendConfirmationEmail, sendApprovalReceiptEmail } = require('./email-helper');
 const { sendPendingEmail, sendApprovedEmail } = require('./accommodation-email-helper');
@@ -144,10 +145,9 @@ exports.handler = async (event) => {
           .not('confirmation_number', 'is', null)
           .or('is_primary.eq.true,registration_type.eq.individual');
       };
-      const diagRes = await baseFilter(supabase
+      const everyone = baseFilter(supabase
         .from('registrations')
         .select('id', { count: 'exact', head: true }));
-      totalNoWindow = diagRes.count || 0;
 
       let q = supabase
         .from('registrations')
@@ -156,7 +156,8 @@ exports.handler = async (event) => {
       if (windowStart) q = q.gte('created_at', windowStart);
       q = q.order('created_at', { ascending: true }).range(offset, offset + limit - 1);
 
-      const { data, count } = await q;
+      const [{ data, count }, diagRes] = await Promise.all([q, everyone]);
+      totalNoWindow = diagRes.count || 0;
       candidates = data || [];
       totalCount = count || 0;
 
@@ -167,10 +168,9 @@ exports.handler = async (event) => {
           .not('confirmation_number', 'is', null)
           .or('is_primary.eq.true,registration_type.eq.individual');
       };
-      const diagRes = await baseFilter(supabase
+      const everyone = baseFilter(supabase
         .from('registrations')
         .select('id', { count: 'exact', head: true }));
-      totalNoWindow = diagRes.count || 0;
 
       let q = supabase
         .from('registrations')
@@ -179,7 +179,8 @@ exports.handler = async (event) => {
       if (windowStart) q = q.gte('created_at', windowStart);
       q = q.order('created_at', { ascending: true }).range(offset, offset + limit - 1);
 
-      const { data, count } = await q;
+      const [{ data, count }, diagRes] = await Promise.all([q, everyone]);
+      totalNoWindow = diagRes.count || 0;
       candidates = data || [];
       totalCount = count || 0;
 
@@ -187,10 +188,9 @@ exports.handler = async (event) => {
       const baseFilter = function(q) {
         return q.in('payment_status', ['Pending Review', 'Resubmitted']);
       };
-      const diagRes = await baseFilter(supabase
+      const everyone = baseFilter(supabase
         .from('accommodation_reservations')
         .select('id', { count: 'exact', head: true }));
-      totalNoWindow = diagRes.count || 0;
 
       let q = supabase
         .from('accommodation_reservations')
@@ -199,7 +199,8 @@ exports.handler = async (event) => {
       if (windowStart) q = q.gte('created_at', windowStart);
       q = q.order('created_at', { ascending: true }).range(offset, offset + limit - 1);
 
-      const { data, count } = await q;
+      const [{ data, count }, diagRes] = await Promise.all([q, everyone]);
+      totalNoWindow = diagRes.count || 0;
       candidates = data || [];
       totalCount = count || 0;
 
@@ -207,10 +208,9 @@ exports.handler = async (event) => {
       const baseFilter = function(q) {
         return q.eq('payment_status', 'Paid');
       };
-      const diagRes = await baseFilter(supabase
+      const everyone = baseFilter(supabase
         .from('accommodation_reservations')
         .select('id', { count: 'exact', head: true }));
-      totalNoWindow = diagRes.count || 0;
 
       let q = supabase
         .from('accommodation_reservations')
@@ -219,7 +219,8 @@ exports.handler = async (event) => {
       if (windowStart) q = q.gte('created_at', windowStart);
       q = q.order('created_at', { ascending: true }).range(offset, offset + limit - 1);
 
-      const { data, count } = await q;
+      const [{ data, count }, diagRes] = await Promise.all([q, everyone]);
+      totalNoWindow = diagRes.count || 0;
       candidates = data || [];
       totalCount = count || 0;
     }
@@ -267,18 +268,24 @@ exports.handler = async (event) => {
     }
 
     const results = { sent: [], failed: [] };
-    for (let i = 0; i < candidates.length; i++) {
-      const c = candidates[i];
+    // The ages in every group on the list, so the emails don't each have to ask for them
+    const groupAges = {};
+    if (emailType === 'conference_approval') {
+      const groupIds = [...new Set(candidates.map(c => c.group_id).filter(Boolean))];
+      await Promise.all(chunks(groupIds, 40).map(async ids => {
+        const { data: members } = await supabase.from('registrations').select('group_id, age').in('group_id', ids);
+        (members || []).forEach(m => { (groupAges[m.group_id] = groupAges[m.group_id] || []).push(m); });
+      }));
+    }
+    // Fifteen at a time, so a batch finishes well within Netlify's time limit.
+    await inBatches(candidates, 15, async c => {
       try {
         if (emailType === 'conference_confirmation') {
           await sendConfirmationEmail(c, 'GCash');
         } else if (emailType === 'conference_approval') {
           let hasMinorInGroup = false;
           if (c.group_id) {
-            const { data: members } = await supabase
-              .from('registrations')
-              .select('age')
-              .eq('group_id', c.group_id);
+            const members = groupAges[c.group_id];
             hasMinorInGroup = (members || []).some(function(m) { return m.age && parseInt(m.age) < 18; });
           } else if (c.age && parseInt(c.age) < 18) {
             hasMinorInGroup = true;
@@ -303,10 +310,7 @@ exports.handler = async (event) => {
           error: err.message
         });
       }
-      if (i < candidates.length - 1) {
-        await new Promise(function(r) { setTimeout(r, 100); });
-      }
-    }
+    });
 
     return {
       statusCode: 200,
@@ -335,6 +339,3 @@ exports.handler = async (event) => {
     return { statusCode: 500, headers, body: JSON.stringify({ error: 'Server error: ' + err.message }) };
   }
 };
-
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

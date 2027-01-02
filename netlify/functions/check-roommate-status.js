@@ -15,10 +15,9 @@ exports.handler = withLodgingOpen(async (event) => {
   try {
     const b = JSON.parse(event.body || '{}');
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
-    const me = await findOwn(supabase, b.email, b.pycNumber);
+    const [me, { all }] = await Promise.all([findOwn(supabase, b.email, b.pycNumber), activeRequests(supabase)]);
     if (!me) return reply(403, { error: 'Email and PYC number do not match.' });
     const pyc = up(me.confirmation_number);
-    const { all } = await activeRequests(supabase);
     const own = all.find(r => up(r.requester_pyc) === pyc);
     if (own) return reply(200, { hasOwnRequest: true, requestedMembers: show(own) });
     const by = all.find(r => membersOf(r).some(m => up(m.pycNumber) === pyc));

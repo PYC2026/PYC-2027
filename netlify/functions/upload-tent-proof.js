@@ -34,6 +34,7 @@ function buildEmailHtml(innerContent, subtitle) {
 async function sendTentPendingEmail(reservations, registrantName, registrantEmail, grandTotal, paymentMethod) {
   try {
     const defaultClient = SibApiV3Sdk.ApiClient.instance;
+    defaultClient.timeout = 8000;
     const apiKey = defaultClient.authentications['api-key'];
     apiKey.apiKey = process.env.BREVO_API_KEY;
     const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -158,7 +159,7 @@ exports.handler = withLodgingOpen(async (event) => {
         payment_account: cleanText(paymentAccount) || null,
         transaction_reference: cleanText(transactionReference) || null
       })
-      .eq('group_id', groupId);
+      .eq('group_id', groupId).in('payment_status', ['Pending', 'Rejected', 'Resubmitted']);
 
     if (updateErr) {
       console.error('Tent reservation update error:', updateErr.message);

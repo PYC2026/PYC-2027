@@ -80,6 +80,7 @@ async function lookupConfirmationNumber(reservation) {
 
 async function sendAccommodationEmail(toEmail, toName, subject, innerHtml) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -96,9 +97,9 @@ async function sendAccommodationEmail(toEmail, toName, subject, innerHtml) {
 }
 
 // Email 1: Reservation pending (sent after proof upload)
-async function sendPendingEmail(reservation) {
+async function sendPendingEmail(reservation, knownNumber) {
   const typeName = TYPE_NAMES[reservation.accommodation_type] || reservation.accommodation_type;
-  const confNum = await lookupConfirmationNumber(reservation);
+  const confNum = knownNumber || await lookupConfirmationNumber(reservation);
   const displayId = confNum || reservation.id.substring(0, 8);
   const innerHtml = `
     <h2 style="color:#4c4555;">&#128203; Reservation Under Review</h2>
@@ -123,9 +124,9 @@ async function sendPendingEmail(reservation) {
 }
 
 // Email 2: Payment approved
-async function sendApprovedEmail(reservation) {
+async function sendApprovedEmail(reservation, knownNumber) {
   const typeName = TYPE_NAMES[reservation.accommodation_type] || reservation.accommodation_type;
-  const confNum = await lookupConfirmationNumber(reservation);
+  const confNum = knownNumber || await lookupConfirmationNumber(reservation);
   const displayId = confNum || reservation.id.substring(0, 8);
   const innerHtml = `
     <h2 style="color:#4c4555;">&#9989; Accommodation Confirmed!</h2>
@@ -149,11 +150,11 @@ async function sendApprovedEmail(reservation) {
 }
 
 // Email 3: Payment rejected (with resubmit link)
-async function sendRejectedEmail(reservation) {
+async function sendRejectedEmail(reservation, knownNumber) {
   const siteUrl = process.env.URL || 'https://philippineyouthforchrist.org';
   const resubmitUrl = `${siteUrl}/resubmit-accommodation?id=${reservation.id}`;
   const typeName = TYPE_NAMES[reservation.accommodation_type] || reservation.accommodation_type;
-  const confNum = await lookupConfirmationNumber(reservation);
+  const confNum = knownNumber || await lookupConfirmationNumber(reservation);
   const displayId = confNum || reservation.id.substring(0, 8);
   const innerHtml = `
     <h2 style="color:#e74c3c;">&#10060; Payment Not Verified</h2>
@@ -178,12 +179,12 @@ async function sendRejectedEmail(reservation) {
 }
 
 // Email 1-batch: Combined "under review" email for multiple reservations from one proof upload
-async function sendPendingEmailBatch(reservations) {
+async function sendPendingEmailBatch(reservations, knownNumber) {
   if (!reservations || reservations.length === 0) return;
-  if (reservations.length === 1) return sendPendingEmail(reservations[0]);
+  if (reservations.length === 1) return sendPendingEmail(reservations[0], knownNumber);
 
   const primary = reservations[0];
-  const confNum = await lookupConfirmationNumber(primary);
+  const confNum = knownNumber || await lookupConfirmationNumber(primary);
   const displayId = confNum || primary.id.substring(0, 8);
   const grandTotal = reservations.reduce(function(s,r){ return s + (parseFloat(r.total_amount) || 0); }, 0);
   const totalSpots = reservations.reduce(function(s,r){ return s + (parseInt(r.spots_requested) || 0); }, 0);
@@ -219,12 +220,12 @@ async function sendPendingEmailBatch(reservations) {
 }
 
 // Email 2-batch: Combined approval email for multiple reservations
-async function sendApprovedEmailBatch(reservations) {
+async function sendApprovedEmailBatch(reservations, knownNumber) {
   if (!reservations || reservations.length === 0) return;
-  if (reservations.length === 1) return sendApprovedEmail(reservations[0]);
+  if (reservations.length === 1) return sendApprovedEmail(reservations[0], knownNumber);
 
   const primary = reservations[0];
-  const confNum = await lookupConfirmationNumber(primary);
+  const confNum = knownNumber || await lookupConfirmationNumber(primary);
   const displayId = confNum || primary.id.substring(0, 8);
   const grandTotal = reservations.reduce(function(s,r){ return s + (parseFloat(r.total_amount) || 0); }, 0);
   const totalSpots = reservations.reduce(function(s,r){ return s + (parseInt(r.spots_requested) || 0); }, 0);
@@ -260,14 +261,14 @@ async function sendApprovedEmailBatch(reservations) {
 }
 
 // Email 3-batch: Combined rejection email for multiple reservations
-async function sendRejectedEmailBatch(reservations) {
+async function sendRejectedEmailBatch(reservations, knownNumber) {
   if (!reservations || reservations.length === 0) return;
-  if (reservations.length === 1) return sendRejectedEmail(reservations[0]);
+  if (reservations.length === 1) return sendRejectedEmail(reservations[0], knownNumber);
 
   const siteUrl = process.env.URL || 'https://philippineyouthforchrist.org';
   const primary = reservations[0];
   const resubmitUrl = `${siteUrl}/resubmit-accommodation?id=${primary.id}`;
-  const confNum = await lookupConfirmationNumber(primary);
+  const confNum = knownNumber || await lookupConfirmationNumber(primary);
   const displayId = confNum || primary.id.substring(0, 8);
   const grandTotal = reservations.reduce(function(s,r){ return s + (parseFloat(r.total_amount) || 0); }, 0);
 
@@ -301,7 +302,7 @@ async function sendRejectedEmailBatch(reservations) {
   );
 }
 
-module.exports = { sendPendingEmail, sendApprovedEmail, sendRejectedEmail, sendPendingEmailBatch, sendApprovedEmailBatch, sendRejectedEmailBatch };
+module.exports = { lookupConfirmationNumber, sendPendingEmail, sendApprovedEmail, sendRejectedEmail, sendPendingEmailBatch, sendApprovedEmailBatch, sendRejectedEmailBatch };
 
 // Netlify gives every file here an address. This one only helps the others, so it answers "not found".
 module.exports.handler = async () => ({ statusCode: 404, body: 'Not found' });

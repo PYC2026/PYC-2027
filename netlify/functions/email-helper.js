@@ -12,6 +12,7 @@ const { createClient } = require('@supabase/supabase-js');
 
 async function sendConfirmationEmail(registrationData, paymentMethod) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -27,12 +28,14 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
   let groupTotalAmount = registrationData.total_amount || 0;
   if (isGroup && registrationData.group_id) {
     try {
-      const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
-      const { data: members, error: membersError } = await supabase
-        .from('registrations')
-        .select('*')
-        .eq('group_id', registrationData.group_id)
-        .order('is_primary', { ascending: false });
+      // The sign-up passes the people it just saved; everyone else reads them here.
+      const { data: members, error: membersError } = registrationData._groupMembers
+        ? { data: registrationData._groupMembers, error: null }
+        : await createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY)
+          .from('registrations')
+          .select('*')
+          .eq('group_id', registrationData.group_id)
+          .order('is_primary', { ascending: false });
       if (!membersError && members && members.length > 0) {
         groupMembers = members;
         const isEB = new Date(registrationData.created_at || Date.now()) <= new Date(EARLY_BIRD_DEADLINE);
@@ -165,6 +168,7 @@ async function sendConfirmationEmail(registrationData, paymentMethod) {
 
 async function sendApprovalReceiptEmail(registrationData, hasMinorInGroup) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -257,6 +261,7 @@ async function sendApprovalReceiptEmail(registrationData, hasMinorInGroup) {
 
 async function sendRejectionEmail(registrationData) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
@@ -314,6 +319,7 @@ async function sendRejectionEmail(registrationData) {
 // but leads with an apology banner and the corrected number.
 async function sendPycCorrectionEmail(registrationData, hasMinorInGroup) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();

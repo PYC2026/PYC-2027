@@ -1,5 +1,6 @@
 const { REAL_NUMBERS_BELOW } = require('./test-mode');
 const { requireAdmin } = require('./admin-auth-helper');
+const { chunks } = require('./rows-helper');
 // admin-fix-pyc-numbers.js
 //
 // ONE-TIME RECOVERY TOOL for registrations missing a confirmation_number due to
@@ -160,19 +161,23 @@ exports.handler = async (event) => {
     const seenIds = new Set();
     const workItems = [];
 
+    // Everyone in the groups on the list, in a few trips instead of one per person
+    const groups = {};
+    const groupIds = [...new Set(targets.filter(t => ELIGIBLE_STATUSES.includes(t.payment_status)).map(t => t.group_id).filter(Boolean))];
+    await Promise.all(chunks(groupIds, 40).map(async ids => {
+      const { data: gm } = await supabase
+        .from('registrations').select('*').in('group_id', ids)
+        .order('is_primary', { ascending: false });
+      (gm || []).forEach(m => { (groups[m.group_id] = groups[m.group_id] || []).push(m); });
+    }));
+
     for (const reg of targets) {
       if (!ELIGIBLE_STATUSES.includes(reg.payment_status)) {
         report.skipped.push({ id: reg.id, email: reg.email, name: `${reg.first_name||''} ${reg.last_name||''}`.trim(), reason: 'Status "' + (reg.payment_status||'none') + '" not eligible' });
         continue;
       }
 
-      let members = [reg];
-      if (reg.group_id) {
-        const { data: gm } = await supabase
-          .from('registrations').select('*').eq('group_id', reg.group_id)
-          .order('is_primary', { ascending: false });
-        members = (gm && gm.length > 0) ? gm : [reg];
-      }
+      const members = groups[reg.group_id] || [reg];
       const hasMinorInGroup = members.some(m => MINOR_AGES.includes(m.age));
 
       for (const m of members) {

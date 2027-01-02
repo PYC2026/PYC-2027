@@ -37,19 +37,21 @@ async function createSession(event, { username, role, hours }) {
   const sessionToken = role + '.' + crypto.randomBytes(32).toString('hex');
   const expiresAt = Date.now() + (hours || 24) * 60 * 60 * 1000;
   const supabase = db();
-  const { error } = await supabase.from('admin_sessions').insert({
-    session_token: readToken(sessionToken).key,
-    username,
-    ip_address: clientIp(event),
-    expires_at: new Date(expiresAt).toISOString(),
-    created_at: new Date().toISOString()
-  });
+  const [{ error }] = await Promise.all([
+    supabase.from('admin_sessions').insert({
+      session_token: readToken(sessionToken).key,
+      username,
+      ip_address: clientIp(event),
+      expires_at: new Date(expiresAt).toISOString(),
+      created_at: new Date().toISOString()
+    }),
+    supabase.from('admin_sessions').delete().lt('expires_at', new Date().toISOString()) // tidy old ones
+  ]);
   if (error) throw new Error('Session could not be saved: ' + error.message);
-  await supabase.from('admin_sessions').delete().lt('expires_at', new Date().toISOString()); // tidy old ones
   return { sessionToken, expiresAt };
 }
 
-/** Returns { valid: true, role, username, expiresAt } or { valid: false }. */
+/** Returns { valid: true, role, username, expiresAt } or { valid: false }; retry: true when the database didn't answer. */
 async function validateAdminSession(sessionToken) {
   const t = readToken(sessionToken);
   if (!t) return { valid: false };
@@ -57,7 +59,7 @@ async function validateAdminSession(sessionToken) {
     const supabase = db();
     const { data: session, error } = await supabase
       .from('admin_sessions').select('username, expires_at').eq('session_token', t.key).maybeSingle();
-    if (error) { console.error('Session check failed:', error.message); return { valid: false }; }
+    if (error) { console.error('Session check failed:', error.message); return { valid: false, retry: true }; }
     if (!session) return { valid: false };
     if (!(new Date(session.expires_at) > new Date())) {
       await supabase.from('admin_sessions').delete().eq('session_token', t.key);
@@ -66,7 +68,7 @@ async function validateAdminSession(sessionToken) {
     return { valid: true, role: t.role, username: session.username, expiresAt: session.expires_at };
   } catch (err) {
     console.error('Session check failed:', err.message);
-    return { valid: false };
+    return { valid: false, retry: true };
   }
 }
 
@@ -97,12 +99,49 @@ function unauthorizedResponse(headers) {
  */
 async function requireAdmin(event, roles) {
   const session = await validateAdminSession(extractSessionToken(event));
+  // The database didn't answer: the login may be fine, so the pages must not sign anyone out (only a 401 does).
+  if (session.retry) return { statusCode: 503, headers: DEFAULT_HEADERS, body: JSON.stringify({ error: 'Could not check your login just now. Please try again.' }) };
   if (!session.valid) return unauthorizedResponse();
   if (!(roles || ['admin']).includes(session.role)) {
     return { statusCode: 403, headers: DEFAULT_HEADERS, body: JSON.stringify({ error: 'This login can\'t open that. Please use an admin login.' }) };
   }
   event.staffRole = session.role;
   return null;
+}
+
+/** The role a token claims. Only a hint for starting reads early: it counts once the login check passes. */
+const tokenRole = event => { const t = readToken(extractSessionToken(event)); return t ? t.role : null; };
+
+/** No login at all: answer 401 before looking at anything else. */
+const noLogin = event => (event.httpMethod !== 'OPTIONS' && !readToken(extractSessionToken(event)) ? unauthorizedResponse() : null);
+
+/**
+ * The login check and the first reads, side by side. Nothing that was read is handed over unless the
+ * login passes. READS ONLY: never start a write here. A missing or malformed token starts nothing.
+ *   const { denied, data } = await guardedReads(event, ['admin'], () => Promise.all([...])); if (denied) return denied;
+ */
+async function guardedReads(event, roles, start) {
+  const t = readToken(extractSessionToken(event));
+  if (!t) return { denied: unauthorizedResponse() };
+  if (!roles.includes(t.role)) return { denied: await requireAdmin(event, roles) };
+  event.staffRole = t.role; // the role is part of the token, so it only counts once the login passes
+  const reads = Promise.resolve().then(start);
+  reads.catch(() => {}); // a failed read is reported below, after the login check
+  const denied = await requireAdmin(event, roles);
+  return denied ? { denied } : { data: await reads };
+}
+
+/**
+ * For a staff function that only READS: all of it runs next to the login check, and its answer is
+ * withheld unless the login passes. That saves every page and search one trip to the database.
+ *   exports.handler = readsOnly(['admin', 'checkin'], exports.handler);
+ */
+function readsOnly(roles, work) {
+  return async (event, context) => {
+    if (event.httpMethod === 'OPTIONS') return work(event, context);
+    const { denied, data } = await guardedReads(event, roles, () => work(event, context));
+    return denied || data;
+  };
 }
 
 // What the smaller logins see of a registration. Admin sees everything.
@@ -118,7 +157,7 @@ function forRole(event, rows) {
   return (rows || []).map(r => { const o = {}; keep.forEach(k => { if (k in r) o[k] = r[k]; }); return o; });
 }
 
-module.exports = { createSession, validateAdminSession, endSession, extractSessionToken, unauthorizedResponse, requireAdmin, forRole };
+module.exports = { createSession, validateAdminSession, endSession, extractSessionToken, unauthorizedResponse, requireAdmin, guardedReads, readsOnly, tokenRole, noLogin, forRole };
 
 // Netlify gives every file here an address. This one only helps the others, so it answers "not found".
 module.exports.handler = async () => ({ statusCode: 404, body: 'Not found' });

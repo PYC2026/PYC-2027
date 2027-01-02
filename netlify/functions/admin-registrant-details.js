@@ -1,4 +1,4 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { readsOnly } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Admin tool: fetch all related info for a single registrant.
@@ -20,11 +20,6 @@ const { createClient } = require('@supabase/supabase-js');
 //   }
 
 exports.handler = async (event) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -77,24 +72,20 @@ exports.handler = async (event) => {
 
     const registrant = regs[0];
 
-    // 1. Conference registration group members (if they have a group_id)
-    let registrationGroup = null;
-    if (registrant.group_id) {
-      const { data: groupMembers } = await supabase
+    // 1. Conference registration group members (if they have a group_id), and
+    // 2. roommate requests (all active, filtered below), asked for together
+    const [{ data: groupMembers }, { data: allRequests }] = await Promise.all([
+      registrant.group_id ? supabase
         .from('registrations')
         .select('id, first_name, last_name, email, gender, age, confirmation_number, payment_status, is_primary, tshirt_size, meal_plan')
         .eq('group_id', registrant.group_id)
-        .order('is_primary', { ascending: false });
-      if (groupMembers && groupMembers.length > 0) {
-        registrationGroup = groupMembers;
-      }
-    }
-
-    // 2. Roommate requests — load all active, then filter
-    const { data: allRequests } = await supabase
-      .from('roommate_requests')
-      .select('id, requester_name, requester_email, requester_pyc, requester_registration_id, requester_gender, requested_members, status, created_at')
-      .eq('status', 'Active');
+        .order('is_primary', { ascending: false }) : { data: null },
+      supabase
+        .from('roommate_requests')
+        .select('id, requester_name, requester_email, requester_pyc, requester_registration_id, requester_gender, requested_members, status, created_at')
+        .eq('status', 'Active')
+    ]);
+    const registrationGroup = groupMembers && groupMembers.length > 0 ? groupMembers : null;
 
     let roommateAsRequester = null;
     let roommateAsMember = null;
@@ -143,3 +134,6 @@ exports.handler = async (event) => {
 
 // Turn payment-screenshot addresses into short-lived signed links (private bucket).
 exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);
+
+// Staff login required; the list says which logins may use this.
+exports.handler = readsOnly(['admin', 'accommodation'], exports.handler);

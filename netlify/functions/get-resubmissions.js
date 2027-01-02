@@ -1,12 +1,7 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { readsOnly } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 exports.handler = async (event, context) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event);
-    if (denied) return denied;
-  }
   // Add CORS headers
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
@@ -72,3 +67,6 @@ exports.handler = async (event, context) => {
 
 // Turn payment-screenshot addresses into short-lived signed links (private bucket).
 exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);
+
+// Staff login required; the list says which logins may use this.
+exports.handler = readsOnly(['admin'], exports.handler);

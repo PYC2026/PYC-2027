@@ -1,5 +1,6 @@
 const { REAL_NUMBERS_BELOW } = require('./test-mode');
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
+const { inBatches } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 const { sendApprovalReceiptEmail, sendRejectionEmail } = require('./email-helper');
 
@@ -86,10 +87,7 @@ async function assignPycToRegistration(supabase, registrationId) {
 
 exports.handler = async (event, context) => {
   // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first read, below
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type',
@@ -102,15 +100,19 @@ exports.handler = async (event, context) => {
   }
 
   try {
-    const { registrationId, approve } = JSON.parse(event.body);
+    let parsed;
+    try { parsed = JSON.parse(event.body) || {}; } catch (e) { parsed = {}; }
+    const { registrationId, approve } = parsed;
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     // Fetch the registration
-    const { data: record, error: fetchError } = await supabase
+    const { denied, data: found } = await guardedReads(event, ['admin'], () => supabase
       .from('registrations')
       .select('*')
       .eq('id', registrationId)
-      .single();
+      .single());
+    if (denied) return denied;
+    const { data: record, error: fetchError } = found;
 
     if (fetchError || !record) {
       throw new Error('Registration not found');
@@ -121,11 +123,20 @@ exports.handler = async (event, context) => {
     const paymentMethod = record.payment_method || 'GCash';
 
     // If group, update all members
+    let groupRows = []; // for the emails, read next to the update (its two changed fields are filled in below)
     if (record.group_id) {
-      const { error: updateError } = await supabase
-        .from('registrations')
-        .update({ payment_status: newStatus, payment_method: paymentMethod })
-        .eq('group_id', record.group_id);
+      const [{ error: updateError }, { data: people }] = await Promise.all([
+        supabase
+          .from('registrations')
+          .update({ payment_status: newStatus, payment_method: paymentMethod })
+          .eq('group_id', record.group_id),
+        approve ? supabase
+          .from('registrations')
+          .select('*')
+          .eq('group_id', record.group_id)
+          .order('is_primary', { ascending: false }) : {}
+      ]);
+      groupRows = people || [];
 
       if (updateError) throw new Error('Failed to update: ' + updateError.message);
     } else {
@@ -140,12 +151,8 @@ exports.handler = async (event, context) => {
     // Send receipt email on approval
     if (approve) {
       try {
-        // Re-fetch to get confirmation_number
-        const { data: updatedRecord } = await supabase
-          .from('registrations')
-          .select('*')
-          .eq('id', registrationId)
-          .single();
+        // The record read above, with its new status (the number can't have changed since)
+        const updatedRecord = Object.assign({}, record, { payment_status: newStatus, payment_method: paymentMethod });
 
         // Auto-generate confirmation_number if missing (cap-proof allocator)
         if (updatedRecord && !updatedRecord.confirmation_number) {
@@ -161,13 +168,8 @@ exports.handler = async (event, context) => {
           let allGroupMembers = [];
 
           if (updatedRecord.group_id) {
-            // Fetch ALL group members including primary
-            const { data: allMembers } = await supabase
-              .from('registrations')
-              .select('*')
-              .eq('group_id', updatedRecord.group_id)
-              .order('is_primary', { ascending: false });
-            allGroupMembers = allMembers || [];
+            // ALL group members including primary
+            allGroupMembers = groupRows.map(m => Object.assign({}, m, { payment_status: newStatus, payment_method: paymentMethod }));
             if (!hasMinorInGroup) {
               hasMinorInGroup = allGroupMembers.some(m => minorAges.includes(m.age));
             }
@@ -209,22 +211,25 @@ exports.handler = async (event, context) => {
             }
           }
 
-          // Send email to primary
-          await sendApprovalReceiptEmail(updatedRecord, hasMinorInGroup);
-          console.log('Primary approval email sent:', updatedRecord.confirmation_number);
+          // Email to primary, next to the ones for the family
+          const firstEmail = sendApprovalReceiptEmail(updatedRecord, hasMinorInGroup)
+            .then(() => console.log('Primary approval email sent:', updatedRecord.confirmation_number))
+            .catch(e => console.error('Approval email error:', e && e.message));
 
           // Send email to each non-primary group member
           if (updatedRecord.group_id && allGroupMembers.length > 0) {
             const nonPrimary = allGroupMembers.filter(m => m.id !== registrationId);
             console.log('Sending approval emails to', nonPrimary.length, 'group members');
 
-            for (const member of nonPrimary) {
+            // Up to fifteen at a time: a big family waited several seconds when they went out one by one.
+            await inBatches(nonPrimary, 15, async member => {
               try {
                 await sendApprovalReceiptEmail(member, hasMinorInGroup);
                 console.log('Member email sent:', member.confirmation_number);
               } catch(e) { console.error('Member email error for', member.id, ':', e.message); }
-            }
+            });
           }
+          await firstEmail;
         }
       } catch (emailError) {
         console.error('Approval email error:', emailError && emailError.message);
@@ -234,11 +239,7 @@ exports.handler = async (event, context) => {
     // Send rejection email
     if (!approve) {
       try {
-        const { data: rejectedRecord } = await supabase
-          .from('registrations')
-          .select('*')
-          .eq('id', registrationId)
-          .single();
+        const rejectedRecord = Object.assign({}, record, { payment_status: newStatus, payment_method: paymentMethod });
         if (rejectedRecord) {
           if (!rejectedRecord.confirmation_number) {
             try {
@@ -270,6 +271,3 @@ exports.handler = async (event, context) => {
     };
   }
 };
-
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

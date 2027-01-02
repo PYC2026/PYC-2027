@@ -60,7 +60,8 @@ function str(v, max) {
 
 // ---- PYC number allocation (copied from approve-payment.js: functions bundle
 // independently, so no shared module). Reads the max directly from Postgres
-// (not subject to the 1000-row cap) and retries on collision.
+// (not subject to the 1000-row cap) and retries on collision. assignPycToRegistration is
+// only the fallback now: the numbers normally go in with the rows (see the insert).
 async function allocateNextPycNumber(supabase, testing) {
   const query = supabase.from('registrations').select('confirmation_number').not('confirmation_number', 'is', null);
   const { data: topRows, error } = await (testing ? query.gte('confirmation_number', REAL_NUMBERS_BELOW) : query.lt('confirmation_number', REAL_NUMBERS_BELOW))
@@ -78,7 +79,7 @@ async function allocateNextPycNumber(supabase, testing) {
 async function assignPycToRegistration(supabase, registrationId, testing) {
   for (let attempt = 0; attempt < 10; attempt++) {
     const base = await allocateNextPycNumber(supabase, testing);
-    const candidate = 'PYC-' + String(base + attempt).padStart(4, '0');
+    const candidate = 'PYC-' + String(base + Math.floor(Math.random() * 10 * attempt)).padStart(4, '0');
     const { data: updated, error: updErr } = await supabase
       .from('registrations')
       .update({ confirmation_number: candidate })
@@ -234,8 +235,11 @@ exports.handler = async (event) => {
       duplicate: true,
       registrants: rows.map(r => ({ name: r.first_name + ' ' + r.last_name, confirmationNumber: r.confirmation_number || '' }))
     });
-    const existing = await findSaved();
-    if (existing) return duplicateReply(existing);
+
+    // The next free PYC number, looked up while the picture uploads. Only a starting point:
+    // the insert below is what claims the numbers, and it looks again when someone was faster.
+    const nextNumber = () => allocateNextPycNumber(supabase, testing).catch(e => { console.error('PYC number read error:', e.message); return null; });
+    const firstGuess = nextNumber();
 
     // ---- Upload image
     // The file name comes from email + reference, so two copies of the same submission
@@ -245,7 +249,10 @@ exports.handler = async (event) => {
       .upload(path, img.buffer, { contentType: img.mime, upsert: false });
     const key = crypto.createHash('sha256').update(shared.email + '|' + pay.reference).digest('hex').slice(0, 40);
     let storagePath = `payment-proofs/${testing ? 'test' : 'v2'}-${key}`;
-    let { error: uploadError } = await upload(storagePath);
+    // Looked up while the picture uploads: was this same submission already saved?
+    const [existing, uploaded] = await Promise.all([findSaved(), upload(storagePath)]);
+    if (existing) return duplicateReply(existing);
+    let uploadError = uploaded.error;
     if (uploadError && /exist|duplicate/i.test(uploadError.message || '')) {
       for (let i = 0; i < 6; i++) {
         await new Promise(r => setTimeout(r, 500));
@@ -303,17 +310,35 @@ exports.handler = async (event) => {
       is_primary: i === 0
     }));
 
-    const { data: inserted, error: insertError } = await supabase
-      .from('registrations')
-      .insert(rows)
-      .select();
-    if (insertError) throw new Error('Failed to save registration: ' + insertError.message);
+    // The PYC numbers go in with the rows, primary first, so a family gets them in a row and in
+    // one trip instead of two per person. The database refuses a number that is already taken
+    // (unique index idx_confirmation_number); then the whole insert is tried again with fresh
+    // numbers. When many people sign up in the same second, the later tries start a little further
+    // on, so they don't all ask for the same number again: a rush can leave a few numbers unused,
+    // but everyone gets one quickly. After a few tries the rows are saved without numbers, and the one-by-one way
+    // below fills them in: a numbering problem never loses a sign-up.
+    const save = list => supabase.from('registrations').insert(list).select();
+    let inserted = null, insertError = null;
+    for (let attempt = 0; attempt < 8 && !inserted; attempt++) {
+      let from = attempt === 0 ? await firstGuess : await nextNumber();
+      if (from && attempt > 1) from += Math.floor(Math.random() * Math.min(60, 3 * 2 ** attempt));
+      const numbered = from && attempt < 7;
+      ({ data: inserted, error: insertError } = await save(numbered
+        ? rows.map((row, i) => ({ ...row, confirmation_number: 'PYC-' + String(from + i).padStart(4, '0') }))
+        : rows));
+      if (!insertError) break;
+      inserted = null;
+      if (!numbered || insertError.code !== '23505') break;
+      await new Promise(ok => setTimeout(ok, Math.random() * 60));
+    }
+    if (insertError || !inserted) throw new Error('Failed to save registration: ' + (insertError ? insertError.message : 'nothing saved'));
 
     // Primary first, others in entered order (stable sort), for numbering and the response.
     const ordered = inserted.slice().sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0));
 
-    // ---- PYC numbers (each person gets their own, primary first)
+    // ---- PYC numbers for anyone saved without one (each person gets their own, primary first)
     for (const rec of ordered) {
+      if (rec.confirmation_number) continue;
       try {
         rec.confirmation_number = await assignPycToRegistration(supabase, rec.id, testing);
       } catch (e) {
@@ -324,8 +349,8 @@ exports.handler = async (event) => {
     const primary = ordered[0];
     const groupTotal = ordered.reduce((sum, r) => sum + (r.total_amount || 0), 0);
 
-    // ---- Confirmation email (non-fatal)
-    try {
+    // ---- Confirmation email and Telegram, together (both non-fatal)
+    const sendEmail = async () => { try {
       if (isGroup) {
         primary._groupMembers = ordered;
         primary._groupTotal = groupTotal;
@@ -333,10 +358,9 @@ exports.handler = async (event) => {
       await sendConfirmationEmail(primary, pay.method);
     } catch (e) {
       console.error('Email error (non-fatal):', e.message);
-    }
+    } };
 
-    // ---- Telegram (non-fatal)
-    try {
+    const sendTelegram = async () => { try {
       const botToken = process.env.TELEGRAM_BOT_TOKEN;
       const chatId = process.env.TELEGRAM_CHAT_ID;
       if (botToken && chatId) {
@@ -348,12 +372,14 @@ exports.handler = async (event) => {
         await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(5000), // a Telegram hiccup must not hold up the sign-up
           body: JSON.stringify({ chat_id: chatId, text: (testing ? 'TEST SIGN-UP, please ignore. ' : '') + msg })
         });
       }
     } catch (e) {
       console.error('Telegram error (non-fatal):', e.message);
-    }
+    } };
+    await Promise.all([sendEmail(), sendTelegram()]);
 
     return reply(200, {
       success: true,

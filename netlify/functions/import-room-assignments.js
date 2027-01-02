@@ -1,4 +1,5 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
+const { chunks } = require('./rows-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // import-room-assignments.js
@@ -23,11 +24,7 @@ const { createClient } = require('@supabase/supabase-js');
 //   4. Returns a detailed result: matched, unmatched PYCs, rooms written
 
 exports.handler = async (event, context) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first reads, below
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type',
@@ -38,7 +35,7 @@ exports.handler = async (event, context) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method not allowed' }) };
 
   try {
-    const body = JSON.parse(event.body || '{}');
+    const body = JSON.parse(event.body || '{}') || {};
     // rows: array of arrays — each inner array is one spreadsheet row, already
     // trimmed to the relevant columns [hall, roomNum, countingNum, name, pyc, contact, locked, ...]
     const { rows, dryRun } = body;
@@ -64,20 +61,17 @@ exports.handler = async (event, context) => {
     // Batch in groups of 500 to avoid URL length limits.
     const pycList = Array.from(allPycs);
     const regByPyc = {}; // PYC -> { id, gender, first_name, last_name, phone }
-    const batchSize = 500;
-    for (let i = 0; i < pycList.length; i += batchSize) {
-      const batch = pycList.slice(i, i + batchSize);
-      const { data, error } = await supabase
-        .from('registrations')
-        .select('id, confirmation_number, gender, first_name, last_name, phone')
-        .in('confirmation_number', batch);
-      if (error) throw new Error('Failed to look up registrations: ' + error.message);
-      (data || []).forEach(function(reg) {
-        if (reg.confirmation_number) {
-          regByPyc[reg.confirmation_number.toUpperCase()] = reg;
-        }
-      });
-    }
+    const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
+      dryRun ? { data: [] } : supabase.from('room_assignments').select('id, hall, room_number, is_locked'),
+      ...chunks(pycList, 400).map(batch => supabase.from('registrations')
+        .select('id, confirmation_number, gender, first_name, last_name, phone').in('confirmation_number', batch))
+    ]));
+    if (denied) return denied;
+    const [{ data: existingRooms, error: fetchErr }, ...people] = data;
+    people.forEach(p => {
+      if (p.error) throw new Error('Failed to look up registrations: ' + p.error.message);
+      p.data.forEach(reg => { if (reg.confirmation_number) regByPyc[reg.confirmation_number.toUpperCase()] = reg; });
+    });
 
     // ---- Step 3: Build room map from the sheet rows ----
     // Key: "Hall|RoomNumber" -> { hall, room_number, gender, is_locked, members[], contact }
@@ -165,9 +159,6 @@ exports.handler = async (event, context) => {
     }
 
     // ---- Step 4: Read existing room_assignments to respect locked rooms ----
-    const { data: existingRooms, error: fetchErr } = await supabase
-      .from('room_assignments')
-      .select('*');
     if (fetchErr) throw new Error('Failed to read existing assignments: ' + fetchErr.message);
 
     const existingByKey = {};
@@ -207,30 +198,14 @@ exports.handler = async (event, context) => {
       }
     });
 
-    // Insert new rooms
-    let insertedCount = 0;
-    if (toInsert.length > 0) {
-      const { error: insertErr } = await supabase
-        .from('room_assignments')
-        .insert(toInsert);
-      if (insertErr) throw new Error('Insert failed: ' + insertErr.message);
-      insertedCount = toInsert.length;
+    // All rooms in one statement: every room is saved or none. Existing rooms are matched by id and
+    // keep created_at; rooms without an id get a new row.
+    const all = toUpdate.concat(toInsert);
+    if (all.length) {
+      const { error: saveErr } = await supabase.from('room_assignments').upsert(all, { onConflict: 'id', defaultToNull: false });
+      if (saveErr) throw new Error('Nothing was imported: ' + saveErr.message);
     }
-
-    // Update existing rooms
-    let updatedCount = 0;
-    for (const rm of toUpdate) {
-      const { id, ...payload } = rm;
-      const { error: updateErr } = await supabase
-        .from('room_assignments')
-        .update(payload)
-        .eq('id', id);
-      if (updateErr) {
-        console.error('Update failed for room', rm.hall, rm.room_number, updateErr.message);
-      } else {
-        updatedCount++;
-      }
-    }
+    const insertedCount = toInsert.length, updatedCount = toUpdate.length;
 
     return {
       statusCode: 200, headers,
@@ -256,6 +231,3 @@ exports.handler = async (event, context) => {
     return { statusCode: 500, headers, body: JSON.stringify({ error: err.message }) };
   }
 };
-
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

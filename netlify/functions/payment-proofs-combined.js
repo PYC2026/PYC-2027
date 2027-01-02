@@ -1,15 +1,12 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { readsOnly } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Returns dorm accommodation proofs + tent proofs combined, each labeled with type
-// Query params: ?method=gcash|bank  &status=pending|resubmitted (optional)
+// Query params: ?method=gcash|bank|any  &status=pending|resubmitted (optional; filter= works too)
+//               ?all=1  the four lists the lodging page shows, in one answer:
+//                       { gcash, bank, gcashResubmitted, bankResubmitted }
 
 exports.handler = async (event) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -23,35 +20,52 @@ exports.handler = async (event) => {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     const qs = event.queryStringParameters || {};
-    const method = (qs.method || 'gcash').toLowerCase(); // 'gcash' or 'bank'
-    const status = (qs.status || 'pending').toLowerCase(); // 'pending' or 'resubmitted'
+    const method = (qs.method || 'gcash').toLowerCase(); // 'gcash', 'bank' or 'any'
+    const status = (qs.status || qs.filter || 'pending').toLowerCase(); // 'pending' or 'resubmitted'
+    const wantAll = qs.all === '1';
 
-    // Determine target statuses and methods
-    const statusFilter = status === 'resubmitted' ? ['Resubmitted'] : ['Pending Review'];
-
-    // 1. Fetch dorm accommodation reservations (only those with proof uploaded)
-    const { data: dormRes } = await supabase
-      .from('accommodation_reservations')
+    // Dorm and tent reservations with a screenshot, asked for together
+    const statusFilter = wantAll ? ['Pending Review', 'Resubmitted'] : [status === 'resubmitted' ? 'Resubmitted' : 'Pending Review'];
+    const withProof = table => supabase
+      .from(table)
       .select('*')
       .in('payment_status', statusFilter)
       .not('payment_proof_url', 'is', null)
       .order('payment_proof_uploaded_at', { ascending: true });
+    const [{ data: dormRes }, { data: tentRes }] = await Promise.all([withProof('accommodation_reservations'), withProof('tent_reservations')]);
 
-    // 2. Fetch tent reservations (with proofs uploaded)
-    const { data: tentRes } = await supabase
-      .from('tent_reservations')
-      .select('*')
-      .in('payment_status', statusFilter)
-      .not('payment_proof_url', 'is', null)
-      .order('payment_proof_uploaded_at', { ascending: true });
+    if (wantAll) {
+      const list = (m, st) => buildProofs(dormRes, tentRes, m, st);
+      return {
+        statusCode: 200,
+        headers,
+        body: JSON.stringify({
+          success: true,
+          gcash: list('gcash', 'Pending Review'), bank: list('bank', 'Pending Review'),
+          gcashResubmitted: list('gcash', 'Resubmitted'), bankResubmitted: list('bank', 'Resubmitted')
+        })
+      };
+    }
 
-    // Filter by method
+    return {
+      statusCode: 200,
+      headers,
+      body: JSON.stringify({ success: true, proofs: buildProofs(dormRes, tentRes, method, statusFilter[0]) })
+    };
+  } catch (err) {
+    console.error('Combined proofs error:', err && err.message);
+    return { statusCode: 500, headers, body: JSON.stringify({ error: 'Server error' }) };
+  }
+};
+
+/** One card per upload (dorm) or per group (tents), oldest first. */
+function buildProofs(dormRes, tentRes, method, status) {
     const isGcash = function(m) { return (m || '').toLowerCase() === 'gcash'; };
     const isBank = function(m) { return (m || '').toLowerCase() === 'bank' || (m || '').toLowerCase() === 'bank transfer'; };
-    const filterMethod = method === 'bank' ? isBank : isGcash;
+    const filterMethod = method === 'any' ? function() { return true; } : method === 'bank' ? isBank : isGcash;
 
-    const dormFiltered = (dormRes || []).filter(function(r) { return filterMethod(r.payment_method); });
-    const tentFiltered = (tentRes || []).filter(function(r) { return filterMethod(r.payment_method); });
+    const dormFiltered = (dormRes || []).filter(function(r) { return r.payment_status === status && filterMethod(r.payment_method); });
+    const tentFiltered = (tentRes || []).filter(function(r) { return r.payment_status === status && filterMethod(r.payment_method); });
 
     // Group dorm reservations by payment_proof_url + email (same upload = one card).
     // A user paying for boys dorm + girls dorm in one cart produces multiple rows
@@ -139,16 +153,11 @@ exports.handler = async (event) => {
       return ta - tb;
     });
 
-    return {
-      statusCode: 200,
-      headers,
-      body: JSON.stringify({ success: true, proofs: combined })
-    };
-  } catch (err) {
-    console.error('Combined proofs error:', err && err.message);
-    return { statusCode: 500, headers, body: JSON.stringify({ error: 'Server error' }) };
-  }
-};
+    return combined;
+}
 
 // Turn payment-screenshot addresses into short-lived signed links (private bucket).
 exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);
+
+// Staff login required; the list says which logins may use this.
+exports.handler = readsOnly(['admin', 'accommodation'], exports.handler);

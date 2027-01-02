@@ -16,14 +16,29 @@ exports.handler = async (event, context) => {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     // Support both old and new field names
-    const registrantId = body.registrantId || body.recordId;
+    const registrantId = body.registrantId || body.recordId || body.registrationId;
     const action = body.action || 'checkin';
+    const isCheckin = action === 'checkin';
+
+    // "Check in all" in a group: everyone in one go instead of one request per person.
+    // Only paid people who aren't in yet, so nobody's first check-in time is overwritten.
+    if (Array.isArray(body.registrantIds)) {
+      const ids = body.registrantIds.filter(id => typeof id === 'string' && id).slice(0, 100);
+      if (!ids.length || !isCheckin) return { statusCode: 400, body: JSON.stringify({ error: 'Missing registrant IDs' }) };
+      const { data: done, error: groupError } = await supabase
+        .from('registrations')
+        .update({ checked_in: true, checked_in_at: new Date().toISOString() })
+        .in('id', ids)
+        .in('payment_status', ['Paid', 'Pending Review'])
+        .or('checked_in.is.null,checked_in.eq.false')
+        .select('id');
+      if (groupError) throw new Error('Check-in failed: ' + groupError.message);
+      return { statusCode: 200, body: JSON.stringify({ success: true, checkedIn: (done || []).map(r => r.id) }) };
+    }
 
     if (!registrantId) {
       return { statusCode: 400, body: JSON.stringify({ error: 'Missing registrant ID' }) };
     }
-
-    const isCheckin = action === 'checkin';
 
     // Check in individual
     const { data: record, error: updateError } = await supabase
@@ -33,7 +48,7 @@ exports.handler = async (event, context) => {
         checked_in_at: isCheckin ? new Date().toISOString() : null
       })
       .eq('id', registrantId)
-      .select()
+      .select('id, first_name, last_name, confirmation_number, payment_status, checked_in, checked_in_at, registration_type, group_id, tshirt_size, meal_plan, age')
       .single();
 
     if (updateError) {
@@ -41,24 +56,12 @@ exports.handler = async (event, context) => {
       throw new Error('Check-in failed: ' + updateError.message);
     }
 
-    // If this person is in a group, return group info
-    let groupMembers = [];
-    if (record && record.group_id) {
-      const { data: members } = await supabase
-        .from('registrations')
-        .select('id, first_name, last_name, checked_in, tshirt_size, meal_plan, age')
-        .eq('group_id', record.group_id)
-        .order('is_primary', { ascending: false });
-      groupMembers = members || [];
-    }
-
     return {
       statusCode: 200,
       body: JSON.stringify({
         success: true,
         message: isCheckin ? 'Checked in successfully!' : 'Check-in undone',
-        record: forRole(event, [record])[0],
-        groupMembers: groupMembers.length > 1 ? groupMembers : []
+        record: forRole(event, [record])[0]
       })
     };
 
@@ -70,6 +73,3 @@ exports.handler = async (event, context) => {
     };
   }
 };
-
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

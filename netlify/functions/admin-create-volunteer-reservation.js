@@ -1,4 +1,4 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Admin tool: create accommodation reservations for volunteers (or any admin-added
@@ -38,11 +38,7 @@ function sanitize(s, max) {
 }
 
 exports.handler = async (event) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first reads, below
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -54,7 +50,7 @@ exports.handler = async (event) => {
 
   try {
     let parsed;
-    try { parsed = JSON.parse(event.body); } catch (e) {
+    try { parsed = JSON.parse(event.body) || {}; } catch (e) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid request' }) };
     }
 
@@ -107,10 +103,12 @@ exports.handler = async (event) => {
 
     // Verify each PYC exists in registrations (defense in depth — frontend should have caught this)
     const allPycs = cleaned.map(function(v) { return v.pyc; });
-    const { data: foundRegs, error: lookupErr } = await supabase
-      .from('registrations')
-      .select('id, confirmation_number')
-      .in('confirmation_number', allPycs);
+    const { denied, data: reads } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
+      supabase.from('registrations').select('id, confirmation_number').in('confirmation_number', allPycs),
+      supabase.from('accommodation_availability').select('id, spots_remaining, display_name, price_per_spot')
+    ]));
+    if (denied) return denied;
+    const [{ data: foundRegs, error: lookupErr }, { data: types }] = reads;
 
     if (lookupErr) {
       console.error('PYC verification error:', lookupErr.message);
@@ -134,12 +132,11 @@ exports.handler = async (event) => {
       typeRequested[v.accommodationType] = (typeRequested[v.accommodationType] || 0) + v.spots;
     });
 
+    const availability = {};
+    (types || []).forEach(function(t) { availability[t.id] = t; });
+
     for (const type of Object.keys(typeRequested)) {
-      const { data: avail } = await supabase
-        .from('accommodation_availability')
-        .select('spots_remaining, display_name')
-        .eq('id', type)
-        .single();
+      const avail = availability[type];
       if (!avail) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: 'Accommodation type ' + type + ' not found' }) };
       }
@@ -150,42 +147,30 @@ exports.handler = async (event) => {
       }
     }
 
-    // Insert reservations
-    const insertedReservations = [];
-    for (const v of cleaned) {
-      // Get price for this accommodation type
-      const { data: accData } = await supabase
-        .from('accommodation_availability')
-        .select('price_per_spot, display_name')
-        .eq('id', v.accommodationType)
-        .single();
-      const price = accData ? (accData.price_per_spot || 0) : 0;
-      const totalAmount = price * v.spots;
-
-      const { data: ins, error: insErr } = await supabase
-        .from('accommodation_reservations')
-        .insert([{
+    // Insert all reservations in one go: either everyone is saved or nobody, so trying
+    // again after an error can't create the first ones twice.
+    const { data: inserted, error: insErr } = await supabase
+      .from('accommodation_reservations')
+      .insert(cleaned.map(function(v) {
+        const price = availability[v.accommodationType].price_per_spot || 0;
+        return {
           registration_id: v.registrationId || null,
           registrant_name: v.name,
           registrant_email: v.email,
           accommodation_type: v.accommodationType,
           spots_requested: v.spots,
           price_per_spot: price,
-          total_amount: totalAmount,
+          total_amount: price * v.spots,
           payment_status: 'Paid',
           admin_added: true
-        }])
-        .select()
-        .single();
-
-      if (insErr) {
-        console.error('Insert error:', insErr.message);
-        return { statusCode: 500, headers, body: JSON.stringify({
-          error: 'Failed to create reservation for ' + v.name + ': ' + insErr.message
-        }) };
-      }
-      insertedReservations.push(ins);
+        };
+      }))
+      .select('id');
+    if (insErr) {
+      console.error('Insert error:', insErr.message);
+      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Failed to create the reservations, so none were saved: ' + insErr.message }) };
     }
+    const insertedReservations = inserted || [];
 
     // Auto-create roommate requests:
     // - Skip camping (no roommate logic for tents)
@@ -202,7 +187,7 @@ exports.handler = async (event) => {
       groups[k].push(v);
     });
 
-    const createdRoommateGroups = [];
+    const createdRoommateGroups = [], groupRows = [];
     for (const k of Object.keys(groups)) {
       const arr = groups[k];
       // Split into chunks of 4
@@ -212,34 +197,25 @@ exports.handler = async (event) => {
 
         const requester = chunk[0];
         const members = chunk.slice(1).map(function(p) {
-          return { name: p.name, pycNumber: p.pyc, registrationId: null, gender: p.gender };
+          return { name: p.name, pycNumber: p.pyc, registrationId: p.registrationId || null, gender: p.gender };
         });
 
-        const { data: req, error: reqErr } = await supabase
-          .from('roommate_requests')
-          .insert({
-            requester_registration_id: null,
-            requester_name: requester.name,
-            requester_email: requester.email,
-            requester_pyc: requester.pyc,
-            requester_gender: requester.gender,
-            requested_members: members,
-            status: 'Active'
-          })
-          .select()
-          .single();
-
-        if (reqErr) {
-          console.warn('Roommate request creation failed for chunk:', reqErr.message);
-          // Non-fatal: reservations are saved. Continue.
-        } else if (req) {
-          createdRoommateGroups.push({
-            id: req.id,
-            requester: requester.name + ' (' + requester.pyc + ')',
-            memberCount: chunk.length
-          });
-        }
+        groupRows.push({
+          requester_registration_id: requester.registrationId || null,
+          requester_name: requester.name,
+          requester_email: requester.email,
+          requester_pyc: requester.pyc,
+          requester_gender: requester.gender,
+          requested_members: members,
+          status: 'Active'
+        });
       }
+    }
+    // All groups in one insert. Non-fatal: the reservations are already saved.
+    if (groupRows.length) {
+      const { data: made, error: reqErr } = await supabase.from('roommate_requests').insert(groupRows).select('id, requester_name, requester_pyc, requested_members');
+      if (reqErr) console.warn('Roommate request creation failed:', reqErr.message);
+      (made || []).forEach(r => createdRoommateGroups.push({ id: r.id, requester: r.requester_name + ' (' + r.requester_pyc + ')', memberCount: r.requested_members.length + 1 }));
     }
 
     return {
@@ -259,6 +235,3 @@ exports.handler = async (event) => {
     return { statusCode: 500, headers, body: JSON.stringify({ error: 'Server error: ' + err.message }) };
   }
 };
-
-// Turn payment-screenshot addresses into short-lived signed links (private bucket).
-exports.handler = require('./proof-url-helper').withSignedProofUrls(exports.handler);

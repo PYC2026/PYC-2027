@@ -32,6 +32,8 @@ const LOGINS = {
   accommodation: ['ACCOMM_USERNAME', 'ACCOMM_PASSWORD']
 };
 
+let noTableUntil = 0; // without that table, don't ask for it at every login; look again after 10 minutes
+const hasTable = () => Date.now() > noTableUntil;
 const table = () => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY).from('login_attempts');
 
 async function triesSoFar(ip) {
@@ -39,20 +41,21 @@ async function triesSoFar(ip) {
   const recent = (memory.get(ip) || []).filter(t => t > since);
   memory.set(ip, recent);
   let saved = 0;
-  try {
+  if (hasTable()) try {
     const { data, error } = await table().select('id').eq('ip_address', ip).gte('created_at', new Date(since).toISOString()).limit(MAX_TRIES);
     if (!error && data) saved = data.length;
+    else if (error && ['42P01', 'PGRST205'].includes(error.code)) noTableUntil = Date.now() + 10 * 60 * 1000;
   } catch (e) { /* no table yet: memory only */ }
   return Math.max(recent.length, saved);
 }
 async function noteWrongTry(ip) {
   memory.set(ip, (memory.get(ip) || []).concat(Date.now()));
   if (memory.size > 5000) memory.clear();
-  try { await table().insert({ ip_address: ip }); } catch (e) { /* no table yet */ }
+  if (hasTable()) try { await table().insert({ ip_address: ip }); } catch (e) { /* no table yet */ }
 }
 async function clearTries(ip) {
   memory.delete(ip);
-  try { await table().delete().eq('ip_address', ip); } catch (e) { /* no table yet */ }
+  if (hasTable()) try { await table().delete().eq('ip_address', ip); } catch (e) { /* no table yet */ }
 }
 
 /**
@@ -75,10 +78,9 @@ async function login(event, allowed, hours) {
     await noteWrongTry(ip);
     return { status: 401, body: { success: false, message: 'Invalid username or password' } };
   }
-  await clearTries(ip);
   try {
     const role = allowed[which];
-    const s = await createSession(event, { username, role, hours });
+    const [s] = await Promise.all([createSession(event, { username, role, hours }), clearTries(ip)]);
     return { status: 200, body: { success: true, sessionToken: s.sessionToken, expiresAt: s.expiresAt, username, role } };
   } catch (e) {
     console.error('Login could not be saved:', e.message);

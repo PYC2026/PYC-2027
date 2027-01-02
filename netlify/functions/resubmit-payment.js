@@ -180,6 +180,7 @@ exports.handler = async (event, context) => {
 
 async function sendResubmissionEmail(registration) {
   const defaultClient = SibApiV3Sdk.ApiClient.instance;
+  defaultClient.timeout = 8000; // the default is 60 s: a slow mail service must not hold up the answer
   const apiKey = defaultClient.authentications['api-key'];
   apiKey.apiKey = process.env.BREVO_API_KEY;
   

@@ -1,4 +1,4 @@
-const { requireAdmin } = require('./admin-auth-helper');
+const { guardedReads, noLogin } = require('./admin-auth-helper');
 const { createClient } = require('@supabase/supabase-js');
 
 // Admin tool: manually create a new roommate request on behalf of delegates.
@@ -20,11 +20,7 @@ const { createClient } = require('@supabase/supabase-js');
 //   8. Gender strict match (null gender allowed — it gets mixed in either direction)
 
 exports.handler = async (event) => {
-  // Staff login required; the list says which logins may use this (admin only when there is no list).
-  if (event.httpMethod !== 'OPTIONS') {
-    const denied = await requireAdmin(event, ['admin', 'accommodation']);
-    if (denied) return denied;
-  }
+  if (noLogin(event)) return noLogin(event); // the login itself is checked with the first reads, below
   const headers = {
     'Access-Control-Allow-Origin': 'https://philippineyouthforchrist.org',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -36,7 +32,7 @@ exports.handler = async (event) => {
 
   try {
     let parsed;
-    try { parsed = JSON.parse(event.body); } catch (e) {
+    try { parsed = JSON.parse(event.body) || {}; } catch (e) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid request' }) };
     }
 
@@ -64,10 +60,15 @@ exports.handler = async (event) => {
     const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
     // Load all registrations involved
-    const { data: regs, error: regErr } = await supabase
-      .from('registrations')
-      .select('id, first_name, last_name, email, gender, confirmation_number, payment_status')
-      .in('confirmation_number', allPycs);
+    // ... with the reservations that have a screenshot and the active groups, next to the login check
+    const { denied, data } = await guardedReads(event, ['admin', 'accommodation'], () => Promise.all([
+      supabase.from('registrations').select('id, first_name, last_name, email, gender, confirmation_number, payment_status').in('confirmation_number', allPycs),
+      supabase.from('accommodation_reservations').select('registration_id, registrant_email').in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']),
+      supabase.from('roommate_requests').select('id, requester_name, requester_pyc, requester_registration_id, requested_members').eq('status', 'Active')
+    ]));
+    if (denied) return denied;
+    const [{ data: regs, error: regErr }, { data: validReservations, error: resErr }, { data: allRequestsRaw, error: reqErr }] = data;
+    if (resErr || reqErr) throw new Error((resErr || reqErr).message);
 
     if (regErr) {
       console.error('Registration lookup error:', regErr.message);
@@ -112,29 +113,14 @@ exports.handler = async (event) => {
 
     // 3. Every person must have an accommodation reservation with proof uploaded.
     // Check by registration_id AND by email (since group members often share primary's email)
-    const regIds = allPycs.map(function(p) { return regByPyc[p].id; });
-    const emails = allPycs.map(function(p) { return (regByPyc[p].email || '').toLowerCase(); }).filter(Boolean);
-
-    const { data: reservationsByRegId } = await supabase
-      .from('accommodation_reservations')
-      .select('registration_id, registrant_email, payment_status')
-      .in('registration_id', regIds)
-      .in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']);
-
-    const { data: reservationsByEmail } = await supabase
-      .from('accommodation_reservations')
-      .select('registration_id, registrant_email, payment_status')
-      .in('registrant_email', emails)
-      .in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']);
-
     const hasReservation = function(pyc) {
       const reg = regByPyc[pyc];
       if (!reg) return false;
       // Check by registration_id
-      if ((reservationsByRegId || []).some(function(r) { return r.registration_id === reg.id; })) return true;
+      if ((validReservations || []).some(function(r) { return r.registration_id === reg.id; })) return true;
       // Check by email
       const email = (reg.email || '').toLowerCase();
-      if (email && (reservationsByEmail || []).some(function(r) { return (r.registrant_email || '').toLowerCase() === email; })) return true;
+      if (email && (validReservations || []).some(function(r) { return (r.registrant_email || '').toLowerCase() === email; })) return true;
       return false;
     };
 
@@ -168,19 +154,10 @@ exports.handler = async (event) => {
 
     // 5. Pre-fetch: find which registration_ids have valid (proof-uploaded) reservations.
     // This is used to filter out STALE roommate requests from requesters who abandoned/lost their reservation.
-    const { data: validReservations } = await supabase
-      .from('accommodation_reservations')
-      .select('registration_id')
-      .in('payment_status', ['Pending Review', 'Resubmitted', 'Paid']);
     const validRegIds = new Set((validReservations || []).map(function(r) { return r.registration_id; }).filter(Boolean));
 
     // 6. Check that no one in the group (requester or members) is already in an active roommate request.
     // Load all active requests, then filter to only ones backed by valid reservations.
-    const { data: allRequestsRaw } = await supabase
-      .from('roommate_requests')
-      .select('id, requester_name, requester_pyc, requester_registration_id, requested_members')
-      .eq('status', 'Active');
-
     const activeRequests = (allRequestsRaw || []).filter(function(r) {
       return validRegIds.has(r.requester_registration_id);
     });
@@ -244,7 +221,7 @@ exports.handler = async (event) => {
         requested_members: requestedMembers,
         status: 'Active'
       })
-      .select()
+      .select('id')
       .single();
 
     if (insertErr) {
