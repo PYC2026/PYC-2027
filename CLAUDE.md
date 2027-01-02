@@ -78,6 +78,8 @@ while (true) {
   from += PAGE; if (from > 100000) break; // safety stop
 }
 ```
+Use `readAll()` from `netlify/functions/rows-helper.js`: it does this paging and asks for all pages after
+the first at the same time (the query needs `{ count: 'exact' }` and a fixed order ending in `id`).
 Functions already fixed this way: `admin-list-all.js`, `admin-stats.js`,
 `accommodation-checkin.js` (all_reservations action), `import-room-assignments.js`.
 
@@ -120,6 +122,23 @@ The developer expects definitive fixes addressing the underlying cause, and expe
 to be flagged proactively *before* proceeding. Stated working principle:
 **"Don't break anything, don't change anything else — ask first."**
 
+### 3.9b Keep it fast (Jan 2027)
+Each trip from a function to the database takes a noticeable moment (they are in different countries), and
+the full registration list is about 3 MB. So: ask for only the columns a page shows, do independent reads
+and writes together (`Promise.all`, `inBatches`), and never reload the whole list after one change; update
+the row on the page. `admin-list-all` has small views (`?view=counts|group|groups|list|tools|pyc|proofs|payments`).
+Load big libraries only when used (`loadSheetLibrary()` for Excel).
+- **Login checks don't cost an extra trip.** A staff function that only reads ends with
+  `exports.handler = readsOnly(['admin', ...], exports.handler)`: it runs next to the login check and its answer is
+  withheld unless the login passes. A function that also writes uses `guardedReads()` for its first reads and writes
+  only after it. Never start a write, an upload or an email before the login check (`admin-auth-helper.js`).
+- **Save in one statement** (one insert or upsert with all rows), so nothing is half saved. Changes to a room or
+  roommate group are made only if it still holds what was read, so two people can't erase each other's change.
+- Email calls stop waiting after 8 seconds. Pages sign out only on a 401; a 503 means "try again".
+- PYC numbers: when many people sign up in the same second a few numbers can stay unused. That is on purpose.
+- On staff pages only the newest search may show its answer (`_searchNo` / `_searchTurn`), and buttons are disabled
+  while saving.
+
 ### 3.10 Inline `onclick` with JSON or escaped strings breaks
 Names with apostrophes/quotes break handlers like `onclick="fn('O'Brien')"`. Use `data-*`
 attributes plus a small handler wrapper (read `this.dataset.x`) instead of inlining values.
@@ -159,7 +178,11 @@ same pieces, because the banner's small print is unreadable when the whole pictu
   just before `</head>`, or before `<body>` in register.html, which has no `</head>`). It
   re-maps `--primary-navy`/`--secondary-gold`, forces the plum background, hides the old
   starfield, swaps every font to the system stack, and restyles former Bebas Neue headings.
-  **New pages: add that one `<link>` line last in `<head>`.**
+  **New pages: add that one `<link>` line last in `<head>`.** After changing it, raise its `?v=` number on every page.
+- Fonts are the site's own copies in `public/fonts/` (declared in `theme-2027.css`, and in the `<style>` of
+  index.html and about.html), so no page waits for Google Fonts.
+- Browsers keep `/img/*` for a month: **give a changed photo a new file name**. The payment QR pictures in the
+  main folder are checked on every visit.
 - Old navy and black literals in pages are plum shades now (`#2f2937` surface, `#3d3646` raised, `#4c4555` page).
 - Photos live in `public/img/` (meals-team, prayer, worship, community, notes, delegates, session, media-team, sabbath) and are the developer's
   ORIGINAL uploads, byte-for-byte (2576px, q95). Do NOT downscale/recompress them or add
@@ -339,7 +362,7 @@ Check-In, GCash Payment Proofs, Resubmissions, All Registrations, **Payments**, 
 - `allRegistrations` cached on login.
 - Helpers: `adminConfirm(message, okLabel)`, `showAlert(elementId, msg, type)` (auto-hides
   5s), `formatShirtSize()`, `accountLabel()` + `PAYMENT_ACCOUNT_LABELS`.
-- SheetJS (xlsx 0.18.5, `vendor/`) loaded for Excel export.
+- SheetJS (xlsx 0.18.5, `vendor/`) loads on the first Excel export or import.
 - **Exports:** "Export to Excel" (full, Paid+Pending Review, with a "Meal & Shirt Totals"
   summary sheet) and "Export Check-In List" (name, shirt, phone, PYC, check-in status;
   sorted A–Z by last name). Both confirm counts via `adminConfirm`, use `showAlert`.
