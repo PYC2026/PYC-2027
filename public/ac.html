@@ -27,9 +27,7 @@
 <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Accommodation Check-In - PYC 2027</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bebas-neue-latin.woff2" crossorigin>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root { --primary-navy: #2f2937; --secondary-gold: #efb866; --accent-blue: #4a7c9e; --text-light: #f2f0f3; --background-overlay: rgba(47,41,55, 0.92); --success: #27ae60; --danger: #e74c3c; --warning: #f39c12; }
@@ -142,7 +140,7 @@
             .btn-outline { padding: 10px 14px; }
         }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=3"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div id="stars" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;"></div>
@@ -423,8 +421,11 @@
             const content = document.getElementById('roomMapContent');
             content.innerHTML = '<p style="color:rgba(242,240,243,0.7);">Loading room map...</p>';
             try {
-                const res = await fetch('/.netlify/functions/auto-assign-rooms', { method: 'GET' });
-                const parsed = await acSafeJson(res);
+                // The rooms and who is checked in, asked for together.
+                const [parsed] = await Promise.all([
+                    fetch('/.netlify/functions/auto-assign-rooms?view=rooms', { method: 'GET' }).then(acSafeJson),
+                    refreshReservationIndex()
+                ]);
                 if (!parsed.ok) {
                     content.innerHTML = '<p style="color:#ffb3a8;">The room map took too long to load. Tap "Refresh Map" to try again.</p>';
                     return;
@@ -436,13 +437,6 @@
                     return;
                 }
                 _roomMap = data.halls;
-
-                // Build check-in lookup from reservations (paid only matters for check-in).
-                // We pull everyone via the search endpoint? No — use a dedicated stats-free
-                // approach: fetch reservations through the same function the map already
-                // exposes is not available, so we derive check-in by matching PYC/regId to
-                // the reservations we cache during searches plus a full fetch here.
-                await refreshReservationIndex();
 
                 renderRoomMap();
             } catch (e) {
@@ -458,7 +452,6 @@
         // search on each hall is too heavy. Practical approach: fetch reservations through
         // a small helper action if present; otherwise fall back to per-search enrichment.
         async function refreshReservationIndex() {
-            _resByRegId = {}; _resByPyc = {};
             try {
                 const res = await fetch('/.netlify/functions/accommodation-checkin', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -466,9 +459,11 @@
                 });
                 const parsed = await acSafeJson(res);
                 if (parsed.ok && parsed.data && parsed.data.success && Array.isArray(parsed.data.results)) {
+                    const fresh = {};
                     parsed.data.results.forEach(function(r) {
-                        if (r.registration_id) _resByRegId[r.registration_id] = r;
+                        if (r.registration_id) fresh[r.registration_id] = r;
                     });
+                    _resByRegId = fresh;
                 }
             } catch (e) { /* index stays empty; map still renders without check-in marks */ }
         }
@@ -614,20 +609,20 @@
             if (!await acConfirm('Check in ' + toCheck.length + ' person(s) in ' + hall + ' Room ' + roomNumber + '?', 'Check in all')) return;
 
             var done = 0, failed = 0;
-            for (var i = 0; i < toCheck.length; i++) {
+            await Promise.all(toCheck.map(async function(r) {
                 try {
                     const res = await fetch('/.netlify/functions/accommodation-checkin', {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'checkin', reservationId: toCheck[i].id, roomAssignment: hall + ' Room ' + roomNumber })
+                        body: JSON.stringify({ action: 'checkin', reservationId: r.id, roomAssignment: hall + ' Room ' + roomNumber })
                     });
                     const parsed = await acSafeJson(res);
-                    if (parsed.ok && parsed.data && parsed.data.success) done++; else failed++;
+                    if (parsed.ok && parsed.data && parsed.data.success) { done++; r.checked_in = true; r.room_assignment = hall + ' Room ' + roomNumber; }
+                    else failed++;
                 } catch (e) { failed++; }
-            }
-            await acAlert('Checked in ' + done + (failed ? ', ' + failed + ' failed' : '') + '.');
-            await refreshReservationIndex();
+            }));
             renderRoomMap();
             loadStats();
+            await acAlert('Checked in ' + done + (failed ? ', ' + failed + ' failed' : '') + '.');
         }
 
         // Find which room a reservation's people are in (for search results).
@@ -646,6 +641,8 @@
             return found;
         }
 
+        let _results = []; // the people on screen
+        let _searchTurn = 0; // only the newest search may show its answer; an older one can come back later
         // Search
         async function doSearch() {
             const query = currentSearchType === 'name'
@@ -659,6 +656,7 @@
                 return;
             }
 
+            const turn = ++_searchTurn;
             hideAlert('searchAlert');
             document.getElementById('resultsContent').innerHTML = '<p style="color:rgba(242,240,243,0.7);">Searching...</p>';
             document.getElementById('resultsContainer').classList.add('visible');
@@ -673,17 +671,20 @@
                     body: JSON.stringify({ action: 'search', query, searchType: currentSearchType })
                 });
                 const data = await res.json();
+                if (turn !== _searchTurn) return;
                 if (data.success) {
                     displayResults(data.results || []);
                 } else {
                     showAlert('searchAlert', data.error || 'Search failed', 'error');
                 }
             } catch (err) {
+                if (turn !== _searchTurn) return;
                 showAlert('searchAlert', 'Search failed: ' + err.message, 'error');
             }
         }
 
         function displayResults(results) {
+            _results = results;
             document.getElementById('resultCount').textContent = results.length;
             if (results.length === 0) {
                 document.getElementById('resultsContent').innerHTML = '<p style="color:rgba(242,240,243,0.7);padding:15px;">No reservations found.</p>';
@@ -753,6 +754,15 @@
             document.getElementById('resultsContent').innerHTML = html;
         }
 
+        // Shows one check-in or undo on the cards and on the map, without asking the server again.
+        function applyCheckin(rec) {
+            if (!rec) { doSearch(); return; }
+            _results.forEach(function(r) { if (r.id === rec.id) { r.checked_in = rec.checked_in; r.checked_in_at = rec.checked_in_at; r.room_assignment = rec.room_assignment; } });
+            Object.keys(_resByRegId).forEach(function(k) { const r = _resByRegId[k]; if (r.id === rec.id) { r.checked_in = rec.checked_in; r.room_assignment = rec.room_assignment; } });
+            displayResults(_results);
+            renderRoomMap();
+        }
+
         async function doCheckin(id) {
             const roomInput = document.getElementById('room-' + id);
             const roomAssignment = roomInput ? roomInput.value.trim() : '';
@@ -766,7 +776,7 @@
                 if (data.success) {
                     showAlert('searchAlert', '✓ ' + (data.record?.registrant_name || '') + ' checked in!', 'success');
                     // Refresh the card in-place
-                    doSearch();
+                    applyCheckin(data.record);
                     loadStats();
                 } else {
                     showAlert('searchAlert', data.error || 'Check-in failed', 'error');
@@ -786,7 +796,7 @@
                 const data = await res.json();
                 if (data.success) {
                     showAlert('searchAlert', 'Check-in undone.', 'success');
-                    doSearch();
+                    applyCheckin(data.record);
                     loadStats();
                 } else {
                     showAlert('searchAlert', data.error || 'Failed', 'error');

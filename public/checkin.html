@@ -16,6 +16,8 @@
         var h = new Headers(init.headers || (typeof input !== 'string' && input.headers) || {});
         if (!h.has('Authorization')) h.set('Authorization', 'Bearer ' + token);
         init.headers = h;
+        // No answer after 15 seconds (a phone that changed networks)? Stop waiting and say so.
+        if (!init.signal && window.AbortSignal && AbortSignal.timeout) init.signal = AbortSignal.timeout(15000);
       }
     } catch (e) { /* never block a request because of this helper */ }
     return origFetch.call(this, input, init);
@@ -27,7 +29,7 @@
 <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PYC 2027 Check-In</title>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bebas-neue-latin.woff2" crossorigin>
     <style>
         * {
             margin: 0;
@@ -450,7 +452,7 @@
             .search-tab { font-size: 0.82rem; }
         }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=3"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <!-- Login Screen -->
@@ -574,27 +576,28 @@
     <script>
         let sessionToken = null;
         let currentUsername = null;
-        let _allRegsCache = null; // cache of admin-list-all for group tab + counter
+        
+        // Signed out on the server (logins last a day)? Say so and ask to log in again, instead of
+        // showing an empty list that looks as if nobody registered. Returns true when signed out.
+        function signedOut(response) {
+            if (response.status !== 401) return false;
+            logout();
+            showAlert('loginAlert', 'Please log in again to go on.', 'error');
+            return true;
+        }
 
-        // Fetch all registrations once and update the top check-in counter.
-        // Counter = (checked-in among paid) / (Paid + Pending Review total).
+        // The top counter: (checked in among paid) / (Paid + Pending Review). The server counts;
+        // this used to download every registration after each check-in.
         async function updateCheckinCounter() {
+            var el = document.getElementById('checkinCounterText');
             try {
-                const response = await fetch('/.netlify/functions/admin-list-all');
-                const data = await response.json();
-                const arr = Array.isArray(data) ? data : [];
-                _allRegsCache = arr;
-                const paidish = arr.filter(function(r) {
-                    var st = (r.payment_status || '').toLowerCase();
-                    return st === 'paid' || st === 'pending review';
-                });
-                const denom = paidish.length;
-                const numer = paidish.filter(function(r) { return r.checked_in === true; }).length;
-                var el = document.getElementById('checkinCounterText');
-                if (el) el.textContent = numer.toLocaleString() + ' / ' + denom.toLocaleString() + ' checked in';
+                const response = await fetch('/.netlify/functions/admin-list-all?view=counts');
+                if (signedOut(response)) return;
+                const c = await response.json();
+                if (!response.ok) throw new Error(c.error);
+                if (el) el.textContent = c.checkedIn.toLocaleString() + ' / ' + c.total.toLocaleString() + ' checked in';
             } catch (e) {
-                var el2 = document.getElementById('checkinCounterText');
-                if (el2) el2.textContent = 'counter unavailable';
+                if (el) el.textContent = 'counter unavailable';
             }
         }
 
@@ -763,7 +766,9 @@
         }
 
         // Perform Search
+        var _searchNo = 0; // only the newest search may show its answer; an older one can come back later
         async function performSearch(query, searchType) {
+            const mine = ++_searchNo;
             hideAlert('searchAlert');
             showLoading();
             
@@ -777,15 +782,20 @@
                     body: JSON.stringify({ query, searchType })
                 });
 
+                if (mine !== _searchNo) return;
+                if (signedOut(response)) return;
                 const data = await response.json();
+                if (mine !== _searchNo) return;
+                if (!response.ok) throw new Error(data.error || 'Search failed');
 
-                if (response.ok && data.results && data.results.length > 0) {
+                if (data.results && data.results.length > 0) {
                     displayResults(data.results);
                     hideAlert('searchAlert');
                 } else {
                     showNoResults(searchType);
                 }
             } catch (error) {
+                if (mine !== _searchNo) return; // a newer search is on screen
                 console.error('Search error:', error);
                 showAlert('searchAlert', 'Search failed. Please try again.', 'error');
                 hideResults();
@@ -796,6 +806,34 @@
         function isPaidStatus(reg) {
             var st = (reg.payment_status || reg.paymentStatus || '').toLowerCase();
             return st === 'paid' || st === 'pending review';
+        }
+
+        var _results = {}; // the people on screen, by id
+
+        // A check-in or undo was saved: update what is on screen, right where it is. Open groups
+        // stay open and nothing is searched or downloaded again.
+        function showCheckedIn(ids, isIn) {
+            ids.forEach(function(id) {
+                const reg = _results[id];
+                const card = document.querySelector('.registrant-card[data-id="' + id + '"]');
+                if (reg) reg.checked_in = isIn;
+                if (reg && card) {
+                    const openGroup = card.querySelector('[data-group-open]');
+                    const fresh = document.createElement('div');
+                    fresh.innerHTML = registrantCardHtml(reg);
+                    if (openGroup && openGroup.style.display === 'block') fresh.querySelector('[data-group-open]').replaceWith(openGroup);
+                    card.replaceWith(fresh.firstElementChild);
+                }
+            });
+            [_openGroups, _groupData || {}].forEach(function(groups) {
+                Object.keys(groups).forEach(function(gid) {
+                    groups[gid].forEach(function(m) { if (ids.indexOf(m.id) !== -1) m.checked_in = isIn; });
+                });
+            });
+            document.querySelectorAll('[data-group-open]').forEach(function(box) {
+                if (box.style.display === 'block' && _openGroups[box.dataset.groupOpen]) box.innerHTML = groupMembersHtml(box.dataset.groupOpen);
+            });
+            if (_groupData && document.querySelector('.search-tab.active').dataset.tab === 'groups') renderGroupList();
         }
 
         // Build the HTML for a single registrant card.
@@ -870,7 +908,7 @@
                             <button onclick="toggleGroupMembers('${reg.group_id}','grpM_${reg.id}')" style="background:rgba(239,184,102,0.1);border:1px solid rgba(239,184,102,0.3);color:#efb866;padding:12px 16px;border-radius:8px;cursor:pointer;font-size:0.9rem;font-weight:600;width:100%;min-height:48px;">
                                 👨‍👩‍👧‍👦 Show Group Members ▾
                             </button>
-                            <div id="grpM_${reg.id}" style="display:none;margin-top:10px;"></div>
+                            <div id="grpM_${reg.id}" data-group-open="${reg.group_id}" style="display:none;margin-top:10px;"></div>
                         </div>
                     ` : ''}
                 </div>
@@ -889,6 +927,8 @@
             const others = results.filter(function(r) { return !isPaidStatus(r); });
 
             resultCount.textContent = results.length;
+            _results = {};
+            results.forEach(function(r) { _results[r.id] = r; });
 
             var html = '';
             if (paid.length > 0) {
@@ -979,9 +1019,19 @@
             document.getElementById('resultsContainer').classList.remove('show');
         }
 
+        // Shows on a person's buttons that the tap was heard, and keeps a second tap out. Gives back
+        // a function that puts the buttons back, for when saving fails (a save redraws them anyway).
+        function buttonsBusy(name, id, text) {
+            const buttons = Array.from(document.querySelectorAll('button[onclick="' + name + '(\'' + id + '\')"]'));
+            const before = buttons.map(b => b.innerHTML);
+            buttons.forEach(b => { b.disabled = true; b.textContent = text; });
+            return () => buttons.forEach((b, i) => { b.disabled = false; b.innerHTML = before[i]; });
+        }
+
         // Check In
         async function checkIn(registrantId) {
             if (!await ciConfirm('Check in this registrant?')) return;
+            const putBack = buttonsBusy('checkIn', registrantId, 'Checking in…');
             
             try {
                 const response = await fetch('/.netlify/functions/admin-checkin', {
@@ -996,47 +1046,19 @@
                     })
                 });
 
+                if (signedOut(response)) return;
                 const result = await response.json();
 
                 if (response.ok) {
-                    // Instantly update the card UI
-                    const card = document.querySelector('[data-id="' + registrantId + '"]');
-                    if (card) {
-                        const badge = card.querySelector('.status-badge');
-                        if (badge) { badge.className = 'status-badge status-checked-in'; badge.textContent = '✓ Checked In'; }
-                        const btn = card.querySelector('.btn-checkin');
-                        if (btn) { btn.textContent = 'Undo Check-In'; btn.className = 'btn btn-checkin btn-undo'; btn.setAttribute('onclick', "undoCheckIn('" + registrantId + "')"); }
-                    }
-                    // Show group members if available
-                    if (result.groupMembers && result.groupMembers.length > 0) {
-                        let gmHtml = '<div style="margin-top:10px;padding:12px;background:rgba(239,184,102,0.08);border:1px solid rgba(239,184,102,0.3);border-radius:8px;">';
-                        gmHtml += '<div style="color:#efb866;font-weight:600;margin-bottom:8px;">👨‍👩‍👧‍👦 Group Members:</div>';
-                        result.groupMembers.forEach(gm => {
-                            const checkedIcon = gm.checked_in ? '✅' : '⬜';
-                            gmHtml += '<div style="padding:4px 0;color:rgba(242,240,243,0.85);font-size:14px;">' + checkedIcon + ' ' + esc(gm.first_name) + ' ' + esc(gm.last_name) + ' (T-Shirt: ' + (gm.tshirt_size||'').toUpperCase() + ' | Meal: ' + formatMealPlan(gm.meal_plan) + ')</div>';
-                        });
-                        gmHtml += '</div>';
-                        // Show as alert
-                        showAlert('searchAlert', 'Checked in! This person is part of a group.', 'success');
-                        // Append group info to the card
-                        const card = document.querySelector('[data-id="' + registrantId + '"]');
-                        if (card) {
-                            const existingGroupInfo = card.querySelector('.group-members-info');
-                            if (existingGroupInfo) existingGroupInfo.remove();
-                            const div = document.createElement('div');
-                            div.className = 'group-members-info';
-                            div.innerHTML = gmHtml;
-                            card.appendChild(div);
-                        }
-                    }
-                    // Refresh the current search
-                    refreshCurrentSearch();
+                    showCheckedIn([registrantId], true);
                     updateCheckinCounter();
                     showAlert('searchAlert', 'Successfully checked in!', 'success');
                 } else {
+                    putBack();
                     showAlert('searchAlert', result.error || 'Check-in failed', 'error');
                 }
             } catch (error) {
+                putBack();
                 console.error('Check-in error:', error);
                 showAlert('searchAlert', 'Check-in failed. Please try again.', 'error');
             }
@@ -1045,6 +1067,7 @@
         // Undo Check In
         async function undoCheckIn(registrantId) {
             if (!await ciConfirm('Undo check-in for this registrant?')) return;
+            const putBack = buttonsBusy('undoCheckIn', registrantId, 'Undoing…');
             
             try {
                 const response = await fetch('/.netlify/functions/admin-checkin', {
@@ -1059,16 +1082,19 @@
                     })
                 });
 
+                if (signedOut(response)) return;
                 const result = await response.json();
 
                 if (response.ok) {
-                    refreshCurrentSearch();
+                    showCheckedIn([registrantId], false);
                     updateCheckinCounter();
                     showAlert('searchAlert', 'Check-in undone', 'success');
                 } else {
+                    putBack();
                     showAlert('searchAlert', result.error || 'Failed to undo', 'error');
                 }
             } catch (error) {
+                putBack();
                 console.error('Undo error:', error);
                 showAlert('searchAlert', 'Failed to undo. Please try again.', 'error');
             }
@@ -1089,6 +1115,16 @@
         }
 
 
+        // The people of one group. Only those, not the whole list. Paid and Pending Review are shown.
+        async function fetchGroup(groupId) {
+            const response = await fetch('/.netlify/functions/admin-list-all?view=group&id=' + encodeURIComponent(groupId));
+            if (signedOut(response)) throw new Error('Please log in again.');
+            const data = await response.json();
+            if (!response.ok || !Array.isArray(data)) throw new Error((data && data.error) || 'Please try again.');
+            return data.filter(isPaidStatus).sort((a,b) => (b.is_primary?1:0) - (a.is_primary?1:0));
+        }
+        var _openGroups = {}; // group id -> its paid members, for the groups opened on result cards
+
         // Toggle group members in search results
         async function toggleGroupMembers(groupId, containerId) {
             const container = document.getElementById(containerId);
@@ -1099,60 +1135,62 @@
             container.innerHTML = '<p style="color:rgba(242,240,243,0.7);font-size:0.85rem;">Loading group members...</p>';
             container.style.display = 'block';
             try {
-                const response = await fetch('/.netlify/functions/admin-list-all');
-                const data = await response.json();
-                const arr = Array.isArray(data) ? data : [];
-                // Only show paid (Paid / Pending Review) members
-                const members = arr.filter(r => r.group_id === groupId && isPaidStatus(r)).sort((a,b) => (b.is_primary?1:0) - (a.is_primary?1:0));
-                if (members.length === 0) { container.innerHTML = '<p style="color:rgba(242,240,243,0.7);font-size:0.85rem;">No paid group members found.</p>'; return; }
-
-                const unchecked = members.filter(m => !m.checked_in);
-                let html = '';
-                if (unchecked.length > 0) {
-                    html += '<button onclick="checkInAllGroup(\'' + groupId + '\')" style="background:#efb866;color:#2f2937;border:none;padding:14px;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.9rem;width:100%;margin-bottom:12px;min-height:50px;">✅ Check In All (' + unchecked.length + ' remaining)</button>';
-                }
-                members.forEach(m => {
-                    const checked = m.checked_in === true;
-                    html += '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">';
-                    html += '<div style="min-width:0;flex:1;">';
-                    html += '<div style="font-weight:600;color:#f2f0f3;">' + esc(m.first_name) + ' ' + esc(m.last_name) + (m.is_primary ? ' <span style="color:#efb866;font-size:0.75rem;">PRIMARY</span>' : '') + '</div>';
-                    html += '<div style="font-size:0.8rem;color:rgba(242,240,243,0.7);">👕 ' + ((m.tshirt_size||'').toUpperCase()||'N/A') + ' &middot; 🍽️ ' + formatMealPlan(m.meal_plan) + ' &middot; ' + (m.confirmation_number||m.id) + '</div>';
-                    html += '</div>';
-                    if (checked) {
-                        html += '<span style="color:#7fe0a5;font-weight:600;font-size:0.85rem;">✓ In</span>';
-                    } else {
-                        html += '<button onclick="checkIn(\'' + m.id + '\')" style="background:rgba(39,174,96,0.15);border:1px solid #27ae60;color:#7fe0a5;padding:10px 16px;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:600;min-height:44px;">Check In</button>';
-                    }
-                    html += '</div>';
-                });
-                container.innerHTML = html;
+                _openGroups[groupId] = await fetchGroup(groupId);
+                container.innerHTML = groupMembersHtml(groupId);
             } catch (e) {
-                container.innerHTML = '<p style="color:#ffa89c;">Failed to load: ' + e.message + '</p>';
+                container.innerHTML = '<p style="color:#ffa89c;">Failed to load: ' + esc(e.message) + '</p>';
             }
         }
         window.toggleGroupMembers = toggleGroupMembers;
 
-        // Check in all group members
+        function groupMembersHtml(groupId) {
+            const members = _openGroups[groupId] || [];
+            if (members.length === 0) return '<p style="color:rgba(242,240,243,0.7);font-size:0.85rem;">No paid group members found.</p>';
+
+            const unchecked = members.filter(m => !m.checked_in);
+            let html = '';
+            if (unchecked.length > 0) {
+                html += '<button onclick="checkInAllGroup(\'' + groupId + '\')" style="background:#efb866;color:#2f2937;border:none;padding:14px;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.9rem;width:100%;margin-bottom:12px;min-height:50px;">✅ Check In All (' + unchecked.length + ' remaining)</button>';
+            }
+            members.forEach(m => {
+                const checked = m.checked_in === true;
+                html += '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">';
+                html += '<div style="min-width:0;flex:1;">';
+                html += '<div style="font-weight:600;color:#f2f0f3;">' + esc(m.first_name) + ' ' + esc(m.last_name) + (m.is_primary ? ' <span style="color:#efb866;font-size:0.75rem;">PRIMARY</span>' : '') + '</div>';
+                html += '<div style="font-size:0.8rem;color:rgba(242,240,243,0.7);">👕 ' + (esc((m.tshirt_size||'').toUpperCase())||'N/A') + ' &middot; 🍽️ ' + formatMealPlan(m.meal_plan) + ' &middot; ' + esc(m.confirmation_number||m.id) + '</div>';
+                html += '</div>';
+                if (checked) {
+                    html += '<span style="color:#7fe0a5;font-weight:600;font-size:0.85rem;">✓ In</span>';
+                } else {
+                    html += '<button onclick="checkIn(\'' + m.id + '\')" style="background:rgba(39,174,96,0.15);border:1px solid #27ae60;color:#7fe0a5;padding:10px 16px;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:600;min-height:44px;">Check In</button>';
+                }
+                html += '</div>';
+            });
+            return html;
+        }
+
+        // Check in all group members: one request for the whole group
         async function checkInAllGroup(groupId) {
             if (!await ciConfirm('Check in ALL paid members in this group who aren\'t checked in yet?')) return;
+            const putBack = buttonsBusy('checkInAllGroup', groupId, 'Checking in…');
             try {
-                const response = await fetch('/.netlify/functions/admin-list-all');
-                const data = await response.json();
-                const arr = Array.isArray(data) ? data : [];
-                // Only check in PAID (Paid / Pending Review) unchecked members
-                const unchecked = arr.filter(r => r.group_id === groupId && isPaidStatus(r) && !r.checked_in);
-                if (unchecked.length === 0) { showAlert('searchAlert', 'No paid members left to check in for this group.', 'success'); return; }
-                for (const m of unchecked) {
-                    await fetch('/.netlify/functions/admin-checkin', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + sessionToken },
-                        body: JSON.stringify({ registrantId: m.id, action: 'checkin' })
-                    });
-                }
-                showAlert('searchAlert', 'All ' + unchecked.length + ' group members checked in!', 'success');
-                refreshCurrentSearch();
+                // Read the group again first, so people another desk just checked in are left alone
+                const unchecked = (await fetchGroup(groupId)).filter(m => !m.checked_in).map(m => m.id);
+                if (unchecked.length === 0) { putBack(); showAlert('searchAlert', 'No paid members left to check in for this group.', 'success'); return; }
+                const response = await fetch('/.netlify/functions/admin-checkin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + sessionToken },
+                    body: JSON.stringify({ registrantIds: unchecked, action: 'checkin' })
+                });
+                if (signedOut(response)) return;
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Check-in failed. Please try again.');
+                showCheckedIn(result.checkedIn, true);
                 updateCheckinCounter();
+                if (result.checkedIn.length === unchecked.length) showAlert('searchAlert', 'All ' + unchecked.length + ' group members checked in!', 'success');
+                else showAlert('searchAlert', result.checkedIn.length + ' of ' + unchecked.length + ' checked in. Open the group again to see who is left.', 'error');
             } catch (e) {
+                putBack();
                 showAlert('searchAlert', 'Error: ' + e.message, 'error');
             }
         }
@@ -1162,12 +1200,13 @@
         var _groupData = null; // { gid: [members] } cached for filtering
         async function loadGroupCheckins() {
             const container = document.getElementById('groupCheckinList');
-            container.innerHTML = '<p style="color:rgba(242,240,243,0.7);">Loading group registrations...</p>';
+            if (!_groupData) container.innerHTML = '<p style="color:rgba(242,240,243,0.7);">Loading group registrations...</p>';
             try {
-                const response = await fetch('/.netlify/functions/admin-list-all');
+                const response = await fetch('/.netlify/functions/admin-list-all?view=groups');
+                if (signedOut(response)) return;
                 const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Please try again.');
                 const arr = Array.isArray(data) ? data : [];
-                _allRegsCache = arr;
                 const groups = {};
                 arr.forEach(r => {
                     if (r.registration_type === 'group' && r.group_id) {
@@ -1186,7 +1225,16 @@
         }
 
         // Filter groups by any member's name or PYC, then render.
-        function filterGroupList() { renderGroupList(); }
+        var _groupTimer = null;
+        function filterGroupList() { clearTimeout(_groupTimer); _groupTimer = setTimeout(renderGroupList, 150); }
+        var _groupsShown = {}; // which groups are open, so a check-in doesn't close them
+        function toggleGroupRow(gid, idx) {
+            _groupsShown[gid] = !_groupsShown[gid];
+            const box = document.getElementById('gcGrp' + idx);
+            box.innerHTML = _groupsShown[gid] ? groupRowHtml(gid) : '';
+            box.style.display = _groupsShown[gid] ? 'block' : 'none';
+        }
+        window.toggleGroupRow = toggleGroupRow;
 
         function renderGroupList() {
             const container = document.getElementById('groupCheckinList');
@@ -1224,30 +1272,36 @@
                 const uncheckedCount = members.length - checkedCount;
                 const allIn = uncheckedCount === 0;
                 html += '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(239,184,102,0.2);border-radius:12px;margin-bottom:10px;overflow:hidden;">';
-                html += '<div onclick="document.getElementById(\'gcGrp' + idx + '\').style.display=document.getElementById(\'gcGrp' + idx + '\').style.display===\'none\'?\'block\':\'none\'" style="padding:14px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;min-height:56px;">';
+                html += '<div onclick="toggleGroupRow(\'' + gid + '\',' + idx + ')" style="padding:14px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;min-height:56px;">';
                 html += '<div><span style="font-weight:700;color:#efb866;">' + esc(primary.first_name) + ' ' + esc(primary.last_name) + '</span> <span style="color:rgba(242,240,243,0.7);font-size:0.85rem;">(' + members.length + ' paid)</span></div>';
                 html += '<div style="display:flex;gap:8px;align-items:center;">';
                 html += '<span style="color:' + (allIn ? '#27ae60' : '#f1c40f') + ';font-size:0.85rem;font-weight:600;">' + checkedCount + '/' + members.length + ' in</span>';
                 html += '<span style="color:rgba(242,240,243,0.7);">▾</span>';
                 html += '</div></div>';
-                html += '<div id="gcGrp' + idx + '" style="display:none;border-top:1px solid rgba(239,184,102,0.1);padding:12px 16px;">';
-                if (uncheckedCount > 0) {
-                    html += '<button onclick="checkInAllGroup(\'' + gid + '\')" style="background:#efb866;color:#2f2937;border:none;padding:14px;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.9rem;width:100%;margin-bottom:12px;min-height:50px;">✅ Check In All (' + uncheckedCount + ' remaining)</button>';
-                }
-                members.forEach(m => {
-                    const checked = m.checked_in === true;
-                    html += '<div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:8px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">';
-                    html += '<div style="min-width:0;flex:1;"><span style="font-weight:600;color:#f2f0f3;">' + esc(m.first_name) + ' ' + esc(m.last_name) + '</span>' + (m.is_primary ? ' <span style="color:#efb866;font-size:0.7rem;">PRIMARY</span>' : '') + '<br><span style="font-size:0.78rem;color:rgba(242,240,243,0.7);">👕 ' + ((m.tshirt_size||'').toUpperCase()||'N/A') + ' &middot; 🍽️ ' + formatMealPlan(m.meal_plan) + ' &middot; ' + (m.confirmation_number||'') + '</span></div>';
-                    if (checked) {
-                        html += '<span style="color:#7fe0a5;font-weight:600;font-size:0.82rem;">✓ In</span>';
-                    } else {
-                        html += '<button onclick="checkIn(\'' + m.id + '\')" style="background:rgba(39,174,96,0.15);border:1px solid #27ae60;color:#7fe0a5;padding:10px 16px;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:600;min-height:44px;">Check In</button>';
-                    }
-                    html += '</div>';
-                });
-                html += '</div></div>';
+                html += '<div id="gcGrp' + idx + '" style="display:' + (_groupsShown[gid] ? 'block' : 'none') + ';border-top:1px solid rgba(239,184,102,0.1);padding:12px 16px;">' + (_groupsShown[gid] ? groupRowHtml(gid) : '') + '</div></div>';
             });
             container.innerHTML = html;
+        }
+        // The people inside one group of the list. Built when the group is opened.
+        function groupRowHtml(gid) {
+            const members = _groupData[gid].filter(isPaidStatus);
+            const uncheckedCount = members.filter(m => !m.checked_in).length;
+            let html = '';
+            if (uncheckedCount > 0) {
+                html += '<button onclick="checkInAllGroup(\'' + gid + '\')" style="background:#efb866;color:#2f2937;border:none;padding:14px;border-radius:8px;cursor:pointer;font-weight:700;font-size:0.9rem;width:100%;margin-bottom:12px;min-height:50px;">✅ Check In All (' + uncheckedCount + ' remaining)</button>';
+            }
+            members.forEach(m => {
+                const checked = m.checked_in === true;
+                html += '<div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:8px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">';
+                html += '<div style="min-width:0;flex:1;"><span style="font-weight:600;color:#f2f0f3;">' + esc(m.first_name) + ' ' + esc(m.last_name) + '</span>' + (m.is_primary ? ' <span style="color:#efb866;font-size:0.7rem;">PRIMARY</span>' : '') + '<br><span style="font-size:0.78rem;color:rgba(242,240,243,0.7);">👕 ' + ((m.tshirt_size||'').toUpperCase()||'N/A') + ' &middot; 🍽️ ' + formatMealPlan(m.meal_plan) + ' &middot; ' + (m.confirmation_number||'') + '</span></div>';
+                if (checked) {
+                    html += '<span style="color:#7fe0a5;font-weight:600;font-size:0.82rem;">✓ In</span>';
+                } else {
+                    html += '<button onclick="checkIn(\'' + m.id + '\')" style="background:rgba(39,174,96,0.15);border:1px solid #27ae60;color:#7fe0a5;padding:10px 16px;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:600;min-height:44px;">Check In</button>';
+                }
+                html += '</div>';
+            });
+            return html;
         }
         window.filterGroupList = filterGroupList;
 

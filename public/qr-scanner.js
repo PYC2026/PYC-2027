@@ -27,6 +27,11 @@
     });
   }
 
+  // iPhones have no reader of their own: fetch ours once the page is ready, so the first scan doesn't wait for it.
+  window.addEventListener('load', function () {
+    setTimeout(function () { if (!('BarcodeDetector' in window)) loadJsQR().catch(function () { /* tried again at the first scan */ }); }, 1500);
+  });
+
   function normalize(text) {
     var m = PYC_RE.exec(String(text || ''));
     if (!m) return null;
@@ -107,11 +112,11 @@
       var code = normalize(text);
       var now = Date.now();
       if (!code) { setMsg('That QR is not a PYC code.', '#f1c40f'); return false; }
-      if (code === my.lastCode && now - my.lastAt < 3000) return false; // same tag still in view
+      if (code === my.lastCode && now - my.lastAt < 3000) { my.lastAt = now; return false; } // same tag still in view
       my.lastCode = code; my.lastAt = now;
       if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
       if (!opts.keepOpen) close();
-      else setMsg('Scanned ' + code, '#27ae60');
+      else setMsg('Checking ' + code + '…', '#f2f0f3');
       try { opts.onCode && opts.onCode(code); } catch (e) { console.error(e); }
       return !opts.keepOpen;
     }

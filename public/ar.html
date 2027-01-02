@@ -27,10 +27,7 @@
 <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Accommodation Management - PYC 2027</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <script src="/vendor/xlsx-0.18.5.full.min.js"></script>
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/bebas-neue-latin.woff2" crossorigin>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root { --primary-navy: #2f2937; --secondary-gold: #efb866; --accent-blue: #4a7c9e; --text-light: #f2f0f3; --text-dark: #2c3e50; --border-gold: #e0a04a; --background-overlay: rgba(47,41,55, 0.92); --success: #27ae60; --danger: #e74c3c; --warning: #f39c12; }
@@ -166,7 +163,7 @@
             h2 { font-size: 1.2rem; }
         }
     </style>
-    <link rel="stylesheet" href="/theme-2027.css?v=2"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
+    <link rel="stylesheet" href="/theme-2027.css?v=3"><!-- PYC 2027 site theme: keep this the LAST stylesheet in <head> -->
 </head>
 <body>
     <div class="stars" id="stars"></div>
@@ -493,7 +490,21 @@ function esc(str) {
   d.textContent = String(str);
   return d.innerHTML;
 }
+// The spreadsheet library is big (880 KB) and only the exports use it, so it loads on the first export.
+function loadSheetLibrary() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise(function(resolve, reject) {
+        var s = document.createElement('script');
+        s.src = '/vendor/xlsx-0.18.5.full.min.js';
+        s.onload = function() { resolve(); };
+        s.onerror = function() { s.remove(); reject(new Error('The spreadsheet tool did not load. Check the internet connection and try again.')); };
+        document.head.appendChild(s);
+    });
+}
 // ========== AUTH ==========
+// Declared up here because the auto-login below starts loading at once.
+let _allResAt = 0;   // when the search's list of reservations was downloaded
+let _proofsTurn = 0; // only the newest answer fills the payment tabs
 let sessionToken = localStorage.getItem('accomm_session_token') || '';
 let currentUser = localStorage.getItem('accomm_username') || '';
 
@@ -565,9 +576,7 @@ document.getElementById('tabNav').addEventListener('click', function(e) {
     document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById('tab-' + tabId).classList.add('active');
-    if (tabId === 'gcash') loadGcashProofs();
-    if (tabId === 'bank') loadBankProofs();
-    if (tabId === 'resubmissions') loadResubmissions();
+    if (tabId === 'gcash' || tabId === 'bank' || tabId === 'resubmissions') loadProofs();
     if (tabId === 'all') loadAllReservations();
     if (tabId === 'waitlist') loadWaitlist();
     if (tabId === 'tenting') loadTenting();
@@ -620,24 +629,22 @@ function getAccountDisplay(a) {
 }
 
 // ========== REFRESH ALL ==========
-async function refreshAll() {
-    await loadStats();
-    loadGcashProofs();
-    loadBankProofs();
-    loadResubmissions();
-}
+function refreshAll() { return loadStats(); }
 
 // ========== STATS ==========
+// The numbers and the payment lists, asked for at the same time.
 async function loadStats() {
+    _allResAt = 0; // something changed or a refresh was asked for, so the next search reads fresh
+    loadProofs();
+    return loadNumbers();
+}
+async function loadNumbers() {
+    _allResAt = 0;
     try {
-        const res = await fetch('/.netlify/functions/accommodation-stats');
-        const data = await res.json();
-        // Also fetch tenting data
-        let tentData = null;
-        try {
-            const tentRes = await fetch('/.netlify/functions/tent-availability');
-            tentData = await tentRes.json();
-        } catch(e) {}
+        const [data, tentData] = await Promise.all([
+            fetch('/.netlify/functions/accommodation-stats').then(r => r.json()),
+            fetch('/.netlify/functions/tent-availability').then(r => r.json()).catch(() => null)
+        ]);
         renderStats(data, tentData);
     } catch (e) { console.error(e); }
 }
@@ -701,33 +708,6 @@ function renderStats(data, tentData) {
         <div class="summary-item"><div class="num" style="color:#7fe0a5">${tentPeople}</div><div class="label">People Tenting</div></div>
         ${(data.totalWaiting + data.totalNotified) > 0 ? '<div class="summary-item"><div class="num" style="color:#ffbd8a">' + (data.totalWaiting + data.totalNotified) + '</div><div class="label">On Waitlist</div></div>' : ''}`;
 
-    // Update badges — fetch combined pending counts (dorm + tent) for gcash and bank tabs
-    (async function updateProofBadges() {
-        try {
-            const [gcashData, bankData, resubGcash, resubBank] = await Promise.all([
-                fetch('/.netlify/functions/payment-proofs-combined?method=gcash&status=pending').then(r => r.json()),
-                fetch('/.netlify/functions/payment-proofs-combined?method=bank&status=pending').then(r => r.json()),
-                fetch('/.netlify/functions/payment-proofs-combined?method=gcash&status=resubmitted').then(r => r.json()),
-                fetch('/.netlify/functions/payment-proofs-combined?method=bank&status=resubmitted').then(r => r.json())
-            ]);
-            const gcashCount = (gcashData.proofs || []).length;
-            const bankCount = (bankData.proofs || []).length;
-            const resubCount = (resubGcash.proofs || []).length + (resubBank.proofs || []).length;
-
-            const gcashBadge = document.getElementById('gcashBadge');
-            if (gcashCount > 0) { gcashBadge.textContent = gcashCount; gcashBadge.style.display = 'inline'; }
-            else { gcashBadge.style.display = 'none'; }
-
-            const bankBadge = document.getElementById('bankBadge');
-            if (bankCount > 0) { bankBadge.textContent = bankCount; bankBadge.style.display = 'inline'; }
-            else { bankBadge.style.display = 'none'; }
-
-            const resubBadge = document.getElementById('resubBadge');
-            if (resubCount > 0) { resubBadge.textContent = resubCount; resubBadge.style.display = 'inline'; }
-            else { resubBadge.style.display = 'none'; }
-        } catch (e) { console.error('Badge update error:', e); }
-    })();
-
     if ((data.totalWaiting + data.totalNotified) > 0) { document.getElementById('waitlistBadge').textContent = data.totalWaiting + data.totalNotified; document.getElementById('waitlistBadge').style.display = 'inline'; }
     else { document.getElementById('waitlistBadge').style.display = 'none'; }
 }
@@ -752,7 +732,7 @@ function renderProofCards(proofs, containerId, isResub) {
             <div class="info-line"><strong>Method:</strong> ${p.payment_method || 'GCash'}</div>
             <div class="info-line"><strong>Uploaded:</strong> ${fmtDate(p.payment_proof_uploaded_at)}</div>
             ${isResub ? '<div class="info-line" style="color:#ffbd8a;font-weight:600;">This is a resubmission</div>' : ''}
-            ${p.payment_proof_url ? `<img src="${esc(p.payment_proof_url)}" alt="Proof" onclick="window.open(this.src,'_blank')">` : '<div class="empty-state" style="padding:20px;">No image</div>'}
+            ${p.payment_proof_url ? `<img loading="lazy" decoding="async" src="${esc(keepLink(p.payment_proof_url))}" alt="Proof" onclick="window.open(this.src,'_blank')">` : '<div class="empty-state" style="padding:20px;">No image</div>'}
             <div class="actions">
                 <button class="approve-btn" onclick="handleApproval('${p.id}',true,'${isResub ? 'resubAlert' : 'proofsAlert'}','${isResub ? 'resub' : 'proofs'}')">Approve</button>
                 <button class="reject-btn" onclick="handleApproval('${p.id}',false,'${isResub ? 'resubAlert' : 'proofsAlert'}','${isResub ? 'resub' : 'proofs'}')">Reject</button>
@@ -839,7 +819,7 @@ function renderCombinedProofCards(proofs, containerId, isResub) {
             <div class="info-line"><strong>Method:</strong> ${p.payment_method || 'GCash'}</div>
             <div class="info-line"><strong>Uploaded:</strong> ${fmtDate(p.payment_proof_uploaded_at)}</div>
             ${isResub ? '<div class="info-line" style="color:#ffbd8a;font-weight:600;">This is a resubmission</div>' : ''}
-            ${p.payment_proof_url ? `<img src="${esc(p.payment_proof_url)}" alt="Proof" onclick="window.open(this.src,'_blank')">` : '<div class="empty-state" style="padding:20px;">No image</div>'}
+            ${p.payment_proof_url ? `<img loading="lazy" decoding="async" src="${esc(keepLink(p.payment_proof_url))}" alt="Proof" onclick="window.open(this.src,'_blank')">` : '<div class="empty-state" style="padding:20px;">No image</div>'}
             <div class="actions">
                 <button class="approve-btn" data-approval-id="${approvalAttr}" data-approve="true" data-alert-id="${alertId}" data-reload="${reloadKey}" data-proof-type="${proofType}" onclick="handleProofAction(this)">Approve</button>
                 <button class="reject-btn" data-approval-id="${approvalAttr}" data-approve="false" data-alert-id="${alertId}" data-reload="${reloadKey}" data-proof-type="${proofType}" onclick="handleProofAction(this)">Reject</button>
@@ -864,30 +844,60 @@ function filterAccommProofs() {
     renderProofCards(filtered, 'proofsContainer', false);
 }
 
+// The server signs every screenshot link afresh, so the first link is kept (they last an hour) and the browser can reuse its copy.
+const _proofLinks = {};
+function keepLink(u) {
+    if (!u) return u;
+    const k = u.split('?')[0], o = _proofLinks[k];
+    if (o && Date.now() - o.at < 50 * 60 * 1000) return o.u;
+    _proofLinks[k] = { u: u, at: Date.now() };
+    return u;
+}
+let _resubProofsAll = [];
+function drawProofs() {
+    ['gcash', 'bank'].forEach(function(method) { updateAccountCounts(method); applyAccountFilter(method); });
+    renderCombinedProofCards(_resubProofsAll, 'resubList', true);
+    setBadge('gcashBadge', _gcashProofsAll.length);
+    setBadge('bankBadge', _bankProofsAll.length);
+    setBadge('resubBadge', _resubProofsAll.length);
+}
+// Takes one decided payment off the lists without downloading them again.
+function dropProof(id, type) {
+    _proofsTurn++; // an answer already on its way would bring the card back
+    const keep = function(p) { return type === 'tent' ? (p.proof_type !== 'tent' || (p.group_id || p.id) !== id) : (p.proof_type === 'tent' || (p.ids || [p.id]).indexOf(id) === -1); };
+    _gcashProofsAll = _gcashProofsAll.filter(keep); _bankProofsAll = _bankProofsAll.filter(keep); _resubProofsAll = _resubProofsAll.filter(keep);
+    drawProofs();
+}
 // Cache of full proof lists so account filtering is instant (no re-fetch)
 let _gcashProofsAll = [];
 let _bankProofsAll = [];
 let _gcashActiveFilter = 'all';
 let _bankActiveFilter = 'all';
 
-async function loadGcashProofs() {
+// The four payment lists (GCash, bank, and the resubmitted ones of both) come in one answer
+// and fill the tabs and their badges.
+async function loadProofs() {
+    const turn = ++_proofsTurn;
+    let d;
     try {
-        const res = await fetch('/.netlify/functions/payment-proofs-combined?method=gcash&status=pending');
-        const data = await res.json();
-        _gcashProofsAll = data.proofs || [];
-        updateAccountCounts('gcash');
-        applyAccountFilter('gcash');
-    } catch (e) { document.getElementById('gcashList').innerHTML = '<div class="empty-state">Error loading.</div>'; }
+        const res = await fetch('/.netlify/functions/payment-proofs-combined?all=1');
+        d = await res.json();
+        if (!res.ok || !d.success) throw new Error(d.error || 'Failed');
+    } catch (e) {
+        if (turn !== _proofsTurn) return;
+        ['gcashList', 'bankList', 'resubList'].forEach(function(id) { document.getElementById(id).innerHTML = '<div class="empty-state">Error loading.</div>'; });
+        return;
+    }
+    if (turn !== _proofsTurn) return; // a newer refresh is on its way
+    _gcashProofsAll = d.gcash || [];
+    _bankProofsAll = d.bank || [];
+    _resubProofsAll = (d.gcashResubmitted || []).concat(d.bankResubmitted || []);
+    drawProofs();
 }
-
-async function loadBankProofs() {
-    try {
-        const res = await fetch('/.netlify/functions/payment-proofs-combined?method=bank&status=pending');
-        const data = await res.json();
-        _bankProofsAll = data.proofs || [];
-        updateAccountCounts('bank');
-        applyAccountFilter('bank');
-    } catch (e) { document.getElementById('bankList').innerHTML = '<div class="empty-state">Error loading.</div>'; }
+function setBadge(id, count) {
+    const badge = document.getElementById(id);
+    if (count > 0) { badge.textContent = count; badge.style.display = 'inline'; }
+    else badge.style.display = 'none';
 }
 
 function updateAccountCounts(method) {
@@ -941,18 +951,6 @@ function applyAccountFilter(method) {
     renderCombinedProofCards(filtered, containerId, false);
 }
 
-// ========== RESUBMISSIONS (dorm + tent combined) ==========
-async function loadResubmissions() {
-    try {
-        const [gcashRes, bankRes] = await Promise.all([
-            fetch('/.netlify/functions/payment-proofs-combined?method=gcash&status=resubmitted').then(r => r.json()),
-            fetch('/.netlify/functions/payment-proofs-combined?method=bank&status=resubmitted').then(r => r.json())
-        ]);
-        const combined = [].concat(gcashRes.proofs || []).concat(bankRes.proofs || []);
-        renderCombinedProofCards(combined, 'resubList', true);
-    } catch (e) { document.getElementById('resubList').innerHTML = '<div class="empty-state">Error loading.</div>'; }
-}
-
 // ========== APPROVE/REJECT (handles both dorm and tent) ==========
 // Click handler for the Approve/Reject buttons on proof cards.
 // Reads data attributes from the button and forwards to handleApproval.
@@ -997,12 +995,8 @@ async function handleApproval(idOrGroupIdOrArray, approve, alertId, reload, proo
         const data = await res.json();
         if (res.ok) {
             showAlert(alertId, approve ? 'Payment approved! Confirmation email sent.' : 'Payment rejected! Resubmission email sent.', 'success');
-            setTimeout(() => {
-                if (reload === 'gcash') loadGcashProofs();
-                else if (reload === 'bank') loadBankProofs();
-                else if (reload === 'resub') loadResubmissions();
-                loadStats();
-            }, 1500);
+            dropProof(Array.isArray(idOrGroupIdOrArray) ? idOrGroupIdOrArray[0] : idOrGroupIdOrArray, proofType);
+            loadNumbers();
         } else { showAlert(alertId, data.error || 'Failed', 'error'); }
     } catch (e) { showAlert(alertId, 'Error: ' + e.message, 'error'); }
 }
@@ -1271,9 +1265,9 @@ function showCancelStep2(reservationId, r, reason) {
             btn.textContent = 'Done';
             setTimeout(function() {
                 overlay.remove();
-                if (typeof loadAllReservations === 'function') loadAllReservations();
-                if (typeof loadStats === 'function') loadStats();
-            }, 1500);
+            }, 1200);
+            if (typeof loadAllReservations === 'function') loadAllReservations();
+            if (typeof loadStats === 'function') loadStats();
         } catch (e) {
             msg.innerHTML = '<span style="color:#ffa89c;">Error: ' + esc(e.message) + '</span>';
             btn.disabled = false; btn.textContent = 'Cancel Reservation';
@@ -1313,7 +1307,9 @@ function clearAllSearch() {
     document.getElementById('allSearchResultsSeparator').style.display = 'none';
 }
 
+let _searchTurn = 0;
 async function runAllSearch(query) {
+    const turn = ++_searchTurn;
     const resultsEl = document.getElementById('allSearchResults');
     const sepEl = document.getElementById('allSearchResultsSeparator');
     resultsEl.style.display = 'block';
@@ -1321,17 +1317,22 @@ async function runAllSearch(query) {
     resultsEl.innerHTML = '<div class="empty-state" style="padding:20px;">Searching...</div>';
 
     try {
-        // Always fetch fresh — the "all" filter covers every status
-        const res = await fetch('/.netlify/functions/accommodation-list?filter=all');
-        const data = await res.json();
-        _allResCache = data.reservations || [];
+        // One download serves the letters typed in the next 30 seconds; a change or Refresh clears it.
+        // The "all" filter covers every status.
+        if (Date.now() - _allResAt > 30000) {
+            const res = await fetch('/.netlify/functions/accommodation-list?filter=all');
+            const data = await res.json();
+            _allResCache = data.reservations || [];
+            if (res.ok) _allResAt = Date.now();
+        }
     } catch (e) {
         resultsEl.innerHTML = '<div class="empty-state" style="padding:20px;color:#ffa89c;">Failed to load reservations: ' + esc(e.message) + '</div>';
         return;
     }
 
     const q = query.toLowerCase();
-    const isPyc = q.startsWith('pyc-') || /^pyc/i.test(query);
+    if (turn !== _searchTurn) return;
+    const isPyc = /^pyc\D*\d{4,}$/i.test(query);
 
     // For PYC searches, we need to find the registration_id first, then match reservations by registration_id or email
     // For name/email searches, match directly on the reservation fields
@@ -1346,6 +1347,7 @@ async function runAllSearch(query) {
                 body: JSON.stringify({ pycNumber: query.trim() })
             });
             const regData = await r.json();
+            if (turn !== _searchTurn) return; // a newer search is on screen
             if (regData.success && regData.registrant) {
                 const targetEmail = (regData.registrant.email || '').toLowerCase();
                 const targetRegId = regData.registrant.id;
@@ -1741,8 +1743,10 @@ async function loadTenting() {
     statsEl.innerHTML = '<p>Loading...</p>';
     listEl.innerHTML = '<div class="empty-state">Loading...</div>';
     try {
-        const availRes = await fetch('/.netlify/functions/tent-availability');
-        const availData = await availRes.json();
+        const [availData, listData] = await Promise.all([
+            fetch('/.netlify/functions/tent-availability').then(r => r.json()),
+            fetch('/.netlify/functions/tent-list').then(r => r.json())
+        ]);
         if (availData.success) {
             let sh = '';
             sh += '<div class="stat-card"><div class="stat-label">Total Tents</div><div class="stat-number">' + availData.totalTentsUsed + '</div></div>';
@@ -1761,8 +1765,6 @@ async function loadTenting() {
             });
             document.getElementById('canopyBreakdown').innerHTML = cb;
         }
-        const listRes = await fetch('/.netlify/functions/tent-list');
-        const listData = await listRes.json();
         _allTentsCache = (listData.success && listData.tents) ? listData.tents : [];
         updateTentFilterCounts();
         renderFilteredTents();
@@ -1956,6 +1958,7 @@ async function exportTentsToExcel() {
             }
         });
 
+        await loadSheetLibrary();
         const wb = XLSX.utils.book_new();
 
         const ws1 = XLSX.utils.aoa_to_sheet([tentHeaders].concat(tentRows));
@@ -2013,6 +2016,7 @@ async function handleImportFile(file) {
             rows = parseCSVToRows(text);
         } else {
             var ab = await file.arrayBuffer();
+            await loadSheetLibrary();
             var wb = XLSX.read(ab, { type: 'array' });
             // Use the first sheet — "Room Assignments"
             var ws = wb.Sheets[wb.SheetNames[0]];
@@ -2374,7 +2378,7 @@ async function submitAddMember(requestId, forceOverride) {
 
         if (res.ok && data.success) {
             resultEl.innerHTML = '<span style="color:#7fe0a5;">&#10003; ' + (data.message || 'Member added') + '</span>';
-            setTimeout(function() { loadRoommateRequests(); }, 1200);
+            setTimeout(function() { loadRoommateRequests(); }, 400);
             return;
         }
 
@@ -2495,8 +2499,8 @@ async function submitCreateRoommate() {
             resultEl.innerHTML = '<span style="color:#7fe0a5;">&#10003; ' + (data.message || 'Request created!') + '</span>';
             setTimeout(function() {
                 cancelCreateRoommate();
-                loadRoommateRequests();
-            }, 1500);
+            }, 1200);
+            loadRoommateRequests();
             return;
         }
 
@@ -2521,14 +2525,17 @@ async function safeJson(res) {
     try { return { ok:true, nonJson:false, status:res.status, data: JSON.parse(text) }; }
     catch (e) { return { ok:false, nonJson:true, status:res.status, data:null, raw:text }; }
 }
+let _roomMapTurn = 0; // only the newest answer is drawn
 async function loadRoomMap() {
+    const turn = ++_roomMapTurn;
     const el = document.getElementById('roomMapContent');
-    el.innerHTML = '<div class="empty-state">Loading...</div>';
+    if (!cachedRoomData) el.innerHTML = '<div class="empty-state">Loading...</div>';
     try {
         const res = await fetch('/.netlify/functions/auto-assign-rooms?action=get', {
             headers: { 'Authorization': 'Bearer ' + sessionToken }
         });
         const raw = await res.text();
+        if (turn !== _roomMapTurn) return;
         let data;
         try { data = JSON.parse(raw); }
         catch (parseErr) {
@@ -2694,9 +2701,11 @@ async function runAutoAssign() {
 // ========== EXPORT ROOM ASSIGNMENTS CSV ==========
 let cachedRoomData = null;
 let cachedGhostSpots = null;
+let _roomMapSummary = null;
 const origRenderRoomMap = renderRoomMap;
 renderRoomMap = function(halls, summary, ghostSpots) {
     cachedRoomData = halls;
+    _roomMapSummary = summary;
     cachedGhostSpots = ghostSpots || [];
     // Forward ALL arguments so the ghost-spots panel renders. Previously this wrapper
     // dropped the third argument, which silently hid the amber warning even when the
@@ -2720,10 +2729,7 @@ async function exportRoomAssignments() {
     }
     if (!halls) { arCustomAlert('No room assignments to export.'); return; }
 
-    if (typeof XLSX === 'undefined') {
-        arCustomAlert('Excel library not loaded. Please refresh the page and try again.');
-        return;
-    }
+    try { await loadSheetLibrary(); } catch (e) { arCustomAlert(e.message); return; }
 
     // Build a 2D array for SheetJS
     const aoa = [['Hall', 'Room', 'Name', 'PYC Number', 'Room Contact', 'Locked']];
@@ -2942,14 +2948,35 @@ function openMoveMemberModal(pyc, name) {
             confirmBtn.textContent = 'Moved';
             setTimeout(function() {
                 overlay.remove();
-                if (typeof loadRoomMap === 'function') loadRoomMap();
             }, 900);
+            movePersonOnMap(pyc, targetHall, targetRoomNumber); // shown at once
+            loadRoomMap(); // and the totals follow quietly
         } catch (e) {
             msg.innerHTML = '<span style="color:#ffa89c;">Error: ' + esc(e.message) + '</span>';
             confirmBtn.disabled = false;
             confirmBtn.textContent = 'Move';
         }
     };
+}
+
+// The same change the server just made, shown on the copy this page holds. An emptied room is removed there too.
+function movePersonOnMap(pyc, hall, number) {
+    const halls = window._roomMapHalls || {}, up = String(pyc).toUpperCase();
+    let person = null;
+    Object.keys(halls).forEach(function(h) {
+        halls[h] = halls[h].filter(function(r) {
+            const i = person ? -1 : (r.members || []).findIndex(function(m) { return (m.pycNumber || '').toUpperCase() === up; });
+            if (i < 0) return true;
+            person = r.members.splice(i, 1)[0];
+            if (r.members.length || (h === hall && r.room_number === number)) return true;
+            if (_roomMapSummary) _roomMapSummary.totalRooms--;
+            return false;
+        });
+    });
+    const target = (halls[hall] || []).find(function(r) { return r.room_number === number; });
+    if (!person || !target) return;
+    (target.members = target.members || []).push(person);
+    renderRoomMap(halls, _roomMapSummary, cachedGhostSpots);
 }
 
 // ========== ROOM LOCK ACTIONS ==========
@@ -2970,7 +2997,8 @@ async function toggleRoomLock(hall, roomNumber, lock) {
         var data = parsed.data || {};
         if (res.ok && !parsed.nonJson && data.success) {
             if (alertEl) alertEl.innerHTML = '<div class="alert alert-success">' + (data.message || 'Done.') + '</div>';
-            loadRoomMap();
+            const r = ((window._roomMapHalls || {})[hall] || []).find(function(x) { return x.room_number === roomNumber; });
+            if (r) r.is_locked = lock;
             setTimeout(function() { if (alertEl) alertEl.innerHTML = ''; }, 3000);
         } else {
             if (alertEl) alertEl.innerHTML = '<div class="alert alert-error">' + (parsed.nonJson ? 'Server error (unexpected response). Please try again.' : (data.error || 'Failed')) + '</div>';
@@ -3282,7 +3310,7 @@ async function loadAdminAddedReservations() {
         // Fetch all registrations once so we can map registration_id -> PYC for display
         var pycMap = {};
         try {
-            var regsRes = await fetch('/.netlify/functions/admin-list-all');
+            var regsRes = await fetch('/.netlify/functions/admin-list-all?view=pyc');
             var regsData = await regsRes.json();
             var allRegs = Array.isArray(regsData) ? regsData : (regsData.registrations || []);
             allRegs.forEach(function(reg) {
