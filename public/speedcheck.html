@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Speed check (temporary)</title><style>body{font:13px monospace;background:#fff;color:#000}pre{white-space:pre-wrap}</style></head><body><pre id="o">working</pre><div id="f"></div><script>
+// Temporary measuring page for the speed work. Removed before the branch is merged.
+var q=new URLSearchParams(location.search),o=document.getElementById('o'),L=[];function say(s){L.push(s);o.textContent=L.join('\n')}
+var wait=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+async function page(u,w,h,scroll){var f=document.createElement('iframe');f.style.cssText='width:'+w+'px;height:'+h+'px;border:0';document.getElementById('f').appendChild(f);
+ await new Promise(function(r){f.onload=r;f.src=u});await wait(2500);var W=f.contentWindow;
+ if(scroll){var H=W.document.documentElement.scrollHeight;for(var y=0;y<H;y+=h/2){W.scrollTo(0,y);await wait(60)}await wait(2500)}
+ var P=W.performance,n=P.getEntriesByType('navigation')[0],rs=P.getEntriesByType('resource'),by={},tot=n.encodedBodySize,dec=n.decodedBodySize;
+ rs.forEach(function(r){var x=r.name.replace(/\?.*/,'');var k=/fonts\./.test(x)?'fonts':/\.(jpe?g|png|webp|avif|svg|ico)$/i.test(x)?'images':/\.js$/.test(x)?'js':/functions/.test(x)?'functions':'other';by[k]=by[k]||[0,0];by[k][0]++;by[k][1]+=r.encodedBodySize;tot+=r.encodedBodySize;dec+=r.decodedBodySize});
+ var fcp=(P.getEntriesByName('first-contentful-paint')[0]||{}).startTime;
+ say('\n## '+u+' '+w+'x'+h+(scroll?' scrolled':' not scrolled')+' | total KB '+(tot/1024).toFixed(0)+' (unpacked '+(dec/1024).toFixed(0)+') | requests '+(rs.length+1)+' | html KB '+(n.encodedBodySize/1024).toFixed(1)+' | ttfb '+n.responseStart.toFixed(0)+' fcp '+(fcp?fcp.toFixed(0):'-')+' dcl '+n.domContentLoadedEventEnd.toFixed(0)+' load '+n.loadEventEnd.toFixed(0));
+ say(JSON.stringify(by,function(k,v){return typeof v==='number'&&v>999?Math.round(v):v}));
+ if(q.get('list'))rs.sort(function(a,b){return b.encodedBodySize-a.encodedBodySize}).slice(0,22).forEach(function(r){say('  '+(r.encodedBodySize/1024).toFixed(1)+' KB '+r.initiatorType+' '+r.startTime.toFixed(0)+'-'+r.responseEnd.toFixed(0)+' '+(r.renderBlockingStatus||'')+' '+r.name.replace(location.origin,'').slice(0,110))});
+ // work done while nobody touches the page: frames the page's own loop runs in one second
+ f.remove()}
+(async function(){try{
+ if(q.get('h')){for(const u of q.get('h').split(',')){var r=await fetch(u,{cache:'reload'});var b=await r.arrayBuffer();say(u+' '+r.status+' | cc: '+r.headers.get('cache-control')+' | enc: '+r.headers.get('content-encoding')+' | etag: '+(r.headers.get('etag')?'y':'n')+' | bytes '+b.byteLength)}}
+ if(q.get('probe')){say(JSON.stringify(await(await fetch('/.netlify/functions/speedprobe',{cache:'no-store'})).json(),null,1));
+  var t=[];for(var i=0;i<6;i++){var a=performance.now();await fetch('/.netlify/functions/speedprobe?quick=1',{cache:'no-store'});t.push(Math.round(performance.now()-a))}say('browser to function ms '+t)}
+ for(const u of (q.get('p')||'').split(',').filter(Boolean))await page(u,+(q.get('w')||390),+(q.get('ht')||844),q.get('s'));
+ say('\nDONE')}catch(e){say('ERR '+e.message)}})();
+</script></body></html>
